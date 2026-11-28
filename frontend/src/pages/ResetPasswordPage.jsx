@@ -20,8 +20,7 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   // Form fields
-  const [email, setEmail] = useState('');
-  const [reason, setReason] = useState('');
+  const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,7 +31,7 @@ export default function ResetPasswordPage() {
     if (!email.trim()) return;
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email, reason });
+      await api.post('/auth/forgot-password', { email });
       setPhase('submitted');
     } catch (err) {
       addToast(getApiError(err, 'Failed to submit request'), 'error');
@@ -111,19 +110,6 @@ export default function ResetPasswordPage() {
                     className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-800"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Reason <span className="text-slate-400 font-normal">(optional)</span>
-                </label>
-                <textarea
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="e.g. Forgot my password"
-                  rows={2}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm resize-none dark:border-slate-700 dark:bg-slate-800"
-                />
               </div>
 
               <Button type="submit" className="w-full" disabled={loading}>

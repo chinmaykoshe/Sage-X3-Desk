@@ -21,6 +21,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm({
     defaultValues: {
@@ -273,7 +274,10 @@ export default function LoginPage() {
 
             {mode === 'login' && (
               <div className="text-center pt-1">
-                <Link to="/reset-password" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+                <Link
+                  to={watch('email') ? `/reset-password?email=${encodeURIComponent(watch('email'))}` : '/reset-password'}
+                  className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
                   Forgot password?
                 </Link>
               </div>
