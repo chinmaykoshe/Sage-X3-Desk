@@ -106,12 +106,24 @@ async function main() {
 
   if (!funnelActive) {
     console.log('  ⏳ Activating Tailscale Funnel on port 5001...');
-    try {
-      execSync(`"${tailscaleExe}" funnel --bg 5001`, { stdio: 'ignore' });
-      funnelActive = true;
-      console.log(`  ✓ Tailscale Funnel activated: ${funnelUrl} -> http://127.0.0.1:5001`);
-    } catch (err) {
-      console.log(`  ℹ To enable HTTPS Funnel manually, run: tailscale funnel 5001 on`);
+    const funnelCmds = [
+      `"${tailscaleExe}" funnel --bg 5001`,
+      `"${tailscaleExe}" funnel --bg http://127.0.0.1:5001`,
+      `"${tailscaleExe}" serve --bg 5001`,
+    ];
+    for (const cmd of funnelCmds) {
+      try {
+        execSync(cmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+        funnelActive = true;
+        console.log(`  ✓ Tailscale Funnel activated: ${funnelUrl} -> http://127.0.0.1:5001`);
+        break;
+      } catch (err) {
+        const msg = (err.stderr || err.message || '').trim();
+        if (msg) console.log(`  ⚠ Funnel attempt (${cmd}) failed: ${msg}`);
+      }
+    }
+    if (!funnelActive) {
+      console.log(`  ℹ To enable HTTPS Funnel manually, run as Admin: tailscale funnel --bg 5001`);
     }
   } else {
     console.log(`  ✓ Tailscale Funnel active: ${funnelUrl} -> port 5001`);
