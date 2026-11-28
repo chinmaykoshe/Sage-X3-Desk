@@ -18,6 +18,7 @@ import {
   getPasswordResetTemplate,
 } from '../utils/emailTemplates.js';
 import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function sha256(str) {
@@ -26,6 +27,15 @@ function sha256(str) {
 
 function generate4DigitCode() {
   return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let part = '';
+  for (let i = 0; i < 6; i++) {
+    part += chars[crypto.randomInt(0, chars.length)];
+  }
+  return `X3-${part}`;
 }
 
 function generateResetToken() {
@@ -49,8 +59,22 @@ function getClientOrigin(req) {
 // ─── Existing: login ─────────────────────────────────────────────────────────
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.validatedBody;
-  const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
+  const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false }).select('+password +tempPasswordHash');
+
+  let matchedNormal = false;
+  let loggedInWithTempPassword = false;
+  let tempExpired = false;
+
+  if (user) {
+    matchedNormal = await user.comparePassword(password);
+    if (!matchedNormal) {
+      const tempRes = await user.compareTempPassword(password);
+      loggedInWithTempPassword = tempRes.valid;
+      tempExpired = tempRes.expired;
+    }
+  }
+
+  if (!user || (!matchedNormal && !loggedInWithTempPassword)) {
     await recordSystemLog({
       severity: 'security',
       category: 'auth_failure',
@@ -58,7 +82,9 @@ export const login = asyncHandler(async (req, res) => {
       method: 'POST',
       httpStatus: 401,
       module: 'auth',
-      message: `Failed login attempt for ${email.toLowerCase()}`,
+      message: tempExpired
+        ? `Expired temporary password login attempt for ${email.toLowerCase()}`
+        : `Failed login attempt for ${email.toLowerCase()}`,
     });
     await recordAudit({
       actorId: user?._id || null,
@@ -68,6 +94,9 @@ export const login = asyncHandler(async (req, res) => {
       module: 'auth',
       result: 'FAILED',
     });
+    if (tempExpired) {
+      throw new AppError('Your temporary password has expired (10-minute limit). Please request a new one.', 401);
+    }
     throw new AppError('Invalid email or password.', 401);
   }
 
@@ -79,9 +108,20 @@ export const login = asyncHandler(async (req, res) => {
     throw new AppError('Your account is inactive. Please contact an administrator.', 403);
   }
 
+  if (loggedInWithTempPassword && !user.mustChangePassword) {
+    user.mustChangePassword = true;
+    await user.save();
+  } else if (matchedNormal && user.mustChangePassword) {
+    user.mustChangePassword = false;
+    user.tempPasswordHash = null;
+    user.tempPasswordExpiresAt = null;
+    await user.save();
+  }
+
   const token = signToken(user._id);
   const safeUser = user.toJSON();
   safeUser.effectivePermissions = await getEffectivePermissions(user);
+  safeUser.loggedInWithTempPassword = loggedInWithTempPassword;
 
   await recordAudit({
     actorId: user._id,
@@ -293,41 +333,89 @@ export const resendVerification = asyncHandler(async (req, res) => {
   return sendSuccess(res, {}, 'Verification code resent. Check your inbox.');
 });
 
-// ─── NEW: Forgot password (user-initiated: sends reset link + code directly) ──
+// ─── NEW: Change password (authenticated — clears temp password flag) ─────────
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!newPassword || String(newPassword).length < 6) {
+    throw new AppError('New password must be at least 6 characters.', 400);
+  }
+
+  const user = await User.findById(req.user._id).select('+password +tempPasswordHash');
+  if (!user) throw new AppError('User not found.', 404);
+
+  // If user is NOT in forced-change mode (mustChangePassword), verify currentPassword
+  if (!user.mustChangePassword) {
+    if (!currentPassword || !(await user.comparePassword(currentPassword))) {
+      throw new AppError('Current password is incorrect.', 400);
+    }
+  } else if (currentPassword) {
+    // If they supplied currentPassword while in forced-change mode, allow either normal or temp password
+    const matchNormal = await user.comparePassword(currentPassword);
+    const matchTemp = (await user.compareTempPassword(currentPassword)).valid;
+    if (!matchNormal && !matchTemp) {
+      throw new AppError('Current/temporary password does not match.', 400);
+    }
+  }
+
+  user.password = newPassword;
+  user.tempPasswordHash = null;
+  user.tempPasswordExpiresAt = null;
+  user.mustChangePassword = false;
+  await user.save();
+
+  await recordAudit({
+    actorId: user._id,
+    action: 'PASSWORD_CHANGED',
+    recordType: 'User',
+    recordId: user._id,
+    recordRef: user.employeeId || user.email,
+    module: 'auth',
+    result: 'SUCCESS',
+  });
+
+  const safeUser = user.toJSON();
+  safeUser.effectivePermissions = await getEffectivePermissions(user);
+  return sendSuccess(res, { user: safeUser }, 'Password changed successfully!');
+});
+
+// ─── NEW: Forgot password (sends 10-min temporary password directly, no OTP/admin) ──
 export const forgotPassword = asyncHandler(async (req, res) => {
-  const { email, reason } = req.validatedBody;
+  const { email } = req.validatedBody;
   // Always return 200 to prevent user enumeration
   const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
   if (user && user.status !== 'Inactive') {
-    const token = generateResetToken();
-    const code = generate4DigitCode();
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const tempPassword = generateTempPassword();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const salt = await bcrypt.genSalt(10);
+
+    user.tempPasswordHash = await bcrypt.hash(tempPassword, salt);
+    user.tempPasswordExpiresAt = expiresAt;
+    user.mustChangePassword = true;
+    await user.save();
 
     const request = await PasswordResetRequest.create({
       user: user._id,
       email: email.toLowerCase(),
-      reason: reason || 'Self-service password reset',
-      resetTokenHash: sha256(token),
-      verificationCodeHash: sha256(code),
+      reason: 'Temporary password (10 min)',
       expiresAt,
       status: 'LINK_SENT',
       sentAt: new Date(),
     });
 
     const clientUrl = getClientOrigin(req);
-    const resetUrl = `${clientUrl}/reset-password?token=${token}`;
+    const loginUrl = `${clientUrl}/login?email=${encodeURIComponent(user.email)}`;
 
     const emailResult = await sendEmailNotification({
       to: user.email,
-      subject: 'Reset your Sage X3 Desk password',
+      subject: 'Your Sage X3 Desk Temporary Password (Valid 10 Min)',
       html: getPasswordResetTemplate({
         fullName: user.fullName,
-        resetUrl,
-        code,
-        expiresInMinutes: 60,
+        tempPassword,
+        loginUrl,
+        expiresInMinutes: 10,
         clientUrl,
       }),
-      text: `Reset your password at: ${resetUrl}\n\nYour 4-digit verification code: ${code}\n\nThis link expires in 60 minutes. If you did not request this, please ignore this email.`,
+      text: `Your temporary password for Sage X3 Desk is: ${tempPassword}\n\nIt is valid for 10 minutes. Sign in at ${loginUrl} and change your password after logging in.\n\nIf you did not request this, please ignore this email.`,
     });
 
     request.mailDelivery = emailResult;
@@ -336,7 +424,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   return sendSuccess(
     res,
     {},
-    'If an account with that email exists, a password reset link and 4-digit verification code have been sent directly to your email.'
+    'If an account with that email exists, a 10-minute temporary password has been sent directly to your email.'
   );
 });
 
@@ -350,21 +438,27 @@ export const adminListResetRequests = asyncHandler(async (req, res) => {
   return sendSuccess(res, requests, 'Reset requests retrieved');
 });
 
-// ─── NEW: Admin — send reset link ─────────────────────────────────────────────
+// ─── NEW: Admin — send temporary password ────────────────────────────────────
 export const adminSendReset = asyncHandler(async (req, res) => {
   const { requestId } = req.params;
   const request = await PasswordResetRequest.findById(requestId).populate('user', 'fullName email');
   if (!request) throw new AppError('Reset request not found.', 404);
   if (!['PENDING_ADMIN', 'LINK_SENT'].includes(request.status)) {
-    throw new AppError(`Cannot send link for a request in status: ${request.status}`, 400);
+    throw new AppError(`Cannot send temporary password for a request in status: ${request.status}`, 400);
   }
 
-  const token = generateResetToken();
-  const code = generate4DigitCode();
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const user = await User.findById(request.user._id);
+  if (!user) throw new AppError('User not found.', 404);
 
-  request.resetTokenHash = sha256(token);
-  request.verificationCodeHash = sha256(code);
+  const tempPassword = generateTempPassword();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+  const salt = await bcrypt.genSalt(10);
+
+  user.tempPasswordHash = await bcrypt.hash(tempPassword, salt);
+  user.tempPasswordExpiresAt = expiresAt;
+  user.mustChangePassword = true;
+  await user.save();
+
   request.expiresAt = expiresAt;
   request.status = 'LINK_SENT';
   request.handledBy = req.user._id;
@@ -372,69 +466,72 @@ export const adminSendReset = asyncHandler(async (req, res) => {
   await request.save();
 
   const clientUrl = getClientOrigin(req);
-  const resetUrl = `${clientUrl}/reset-password?token=${token}`;
+  const loginUrl = `${clientUrl}/login?email=${encodeURIComponent(user.email)}`;
 
   const emailResult = await sendEmailNotification({
-    to: request.user.email,
-    subject: 'Reset your Sage X3 Desk password',
+    to: user.email,
+    subject: 'Your Sage X3 Desk Temporary Password (Valid 10 Min)',
     html: getPasswordResetTemplate({
-      fullName: request.user.fullName,
-      resetUrl,
-      code,
-      expiresInMinutes: 60,
+      fullName: user.fullName,
+      tempPassword,
+      loginUrl,
+      expiresInMinutes: 10,
       clientUrl,
     }),
-    text: `Reset your password at: ${resetUrl}\n\nYour verification code: ${code}\n\nThis link expires in 60 minutes. If you did not request this, please ignore this email.`,
+    text: `Your temporary password for Sage X3 Desk is: ${tempPassword}\n\nIt is valid for 10 minutes. Sign in at ${loginUrl} and change your password after logging in.`,
   });
 
   request.mailDelivery = emailResult;
   await request.save();
 
-  return sendSuccess(res, { sent: true, emailResult }, 'Reset link sent to user');
+  return sendSuccess(res, { sent: true, emailResult }, '10-minute temporary password sent to user');
 });
 
-// ─── NEW: Admin — send reset link directly for any user (from Team page) ──────
+// ─── NEW: Admin — send temporary password directly for any user ──────────────
 export const adminSendResetForUser = asyncHandler(async (req, res) => {
   const { userId } = req.params;
-  const user = await User.findOne({ _id: userId, isDeleted: false }).select('fullName email status');
+  const user = await User.findOne({ _id: userId, isDeleted: false });
   if (!user) throw new AppError('User not found.', 404);
 
-  const token = generateResetToken();
-  const code = generate4DigitCode();
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  const tempPassword = generateTempPassword();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+  const salt = await bcrypt.genSalt(10);
+
+  user.tempPasswordHash = await bcrypt.hash(tempPassword, salt);
+  user.tempPasswordExpiresAt = expiresAt;
+  user.mustChangePassword = true;
+  await user.save();
 
   const request = await PasswordResetRequest.create({
     user: user._id,
     email: user.email,
-    reason: 'Initiated by Admin from Team Members',
+    reason: 'Temporary password initiated by Admin',
     status: 'LINK_SENT',
-    resetTokenHash: sha256(token),
-    verificationCodeHash: sha256(code),
     expiresAt,
     handledBy: req.user._id,
     sentAt: new Date(),
   });
 
   const clientUrl = getClientOrigin(req);
-  const resetUrl = `${clientUrl}/reset-password?token=${token}`;
+  const loginUrl = `${clientUrl}/login?email=${encodeURIComponent(user.email)}`;
 
   const emailResult = await sendEmailNotification({
     to: user.email,
-    subject: 'Reset your Sage X3 Desk password',
+    subject: 'Your Sage X3 Desk Temporary Password (Valid 10 Min)',
     html: getPasswordResetTemplate({
       fullName: user.fullName,
-      resetUrl,
-      code,
-      expiresInMinutes: 60,
+      tempPassword,
+      loginUrl,
+      expiresInMinutes: 10,
       clientUrl,
     }),
-    text: `Reset your password at: ${resetUrl}\n\nYour verification code: ${code}\n\nThis link expires in 60 minutes. If you did not request this, please ignore this email.`,
+    text: `Your temporary password for Sage X3 Desk is: ${tempPassword}\n\nIt is valid for 10 minutes. Sign in at ${loginUrl} and change your password after logging in.`,
   });
 
   request.mailDelivery = emailResult;
   await request.save();
 
-  return sendSuccess(res, { sent: emailResult.sent, emailResult, email: user.email }, 'Password reset mail processed');
+  return sendSuccess(res, { sent: emailResult.sent, emailResult, email: user.email }, '10-minute temporary password sent');
 });
 
 // ─── NEW: Admin — reject reset request ───────────────────────────────────────

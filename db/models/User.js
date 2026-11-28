@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema(
     fullName: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     password: { type: String, required: true, select: false },
+    tempPasswordHash: { type: String, default: null, select: false },
+    tempPasswordExpiresAt: { type: Date, default: null },
+    mustChangePassword: { type: Boolean, default: false },
     contactNumber: { type: String, default: '' },
     designation: { type: String, default: 'Sage X3 Consultant' },
     department: { type: String, default: 'Sage X3 Practice' },
@@ -52,9 +55,21 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
+userSchema.methods.compareTempPassword = async function (candidatePassword) {
+  if (!this.tempPasswordHash || !this.tempPasswordExpiresAt) {
+    return { valid: false, expired: false };
+  }
+  if (this.tempPasswordExpiresAt < new Date()) {
+    return { valid: false, expired: true };
+  }
+  const match = await bcrypt.compare(candidatePassword, this.tempPasswordHash);
+  return { valid: match, expired: false };
+};
+
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.tempPasswordHash;
   return obj;
 };
 

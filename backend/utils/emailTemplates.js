@@ -296,57 +296,54 @@ export function getLoginAlertTemplate({
   });
 }
 
-// ─── 4. Reset Password (with Ignore if not requested) ────────────────────────
-export function getPasswordResetTemplate({ fullName, resetUrl, code, expiresInMinutes = 60, clientUrl }) {
+// ─── 4. Reset Password (10-min Temporary Password, Ignore if not requested) ───
+export function getPasswordResetTemplate({ fullName, tempPassword, loginUrl, expiresInMinutes = 10, clientUrl }) {
   const contentHtml = `
     <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-0.3px;">
-      Reset Your Password
+      Your Temporary Password
     </h2>
     <p style="margin:0 0 20px;color:#64748b;font-size:14px;">
       Hi <strong style="color:#0f172a;">${fullName}</strong>,
     </p>
-    <p style="margin:0 0 24px;color:#334155;font-size:14px;line-height:1.6;">
-      We received a request to reset your Sage X3 Desk account password. You can set a new password by clicking the button below and entering your 4-digit verification code.
+    <p style="margin:0 0 20px;color:#334155;font-size:14px;line-height:1.6;">
+      We received a request to reset your Sage X3 Desk password. Use the temporary password below to sign in within <strong>${expiresInMinutes} minutes</strong>. Once you log in, you will be prompted to change your password.
     </p>
 
-    <!-- Reset Password CTA Button -->
-    <div style="text-align:center;margin:28px 0 20px;">
-      <a href="${resetUrl}" style="display:inline-block;background-color:#090d16;color:#ffffff;text-decoration:none;padding:14px 34px;border-radius:10px;font-size:14px;font-weight:700;letter-spacing:-0.1px;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
-        Reset My Password &rarr;
+    <!-- Temporary Password Tile -->
+    <div style="margin:24px 0;text-align:center;">
+      <div style="display:inline-block;background-color:#090d16;border:1px solid #1e293b;border-radius:12px;padding:18px 32px;box-shadow:0 6px 14px rgba(0,0,0,0.12);">
+        <div style="color:#94a3b8;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-family:'JetBrains Mono',Consolas,monospace;">
+          Temporary Password (Valid ${expiresInMinutes} Min)
+        </div>
+        <div style="color:#C6F36B;font-size:26px;font-weight:800;letter-spacing:3px;font-family:'JetBrains Mono',Consolas,monospace;">
+          ${tempPassword}
+        </div>
+      </div>
+    </div>
+
+    <!-- Sign In CTA Button -->
+    <div style="text-align:center;margin:24px 0 20px;">
+      <a href="${loginUrl || `${clientUrl}/login`}" style="display:inline-block;background-color:#090d16;color:#ffffff;text-decoration:none;padding:14px 34px;border-radius:10px;font-size:14px;font-weight:700;letter-spacing:-0.1px;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+        Sign In &amp; Change Password &rarr;
       </a>
     </div>
 
-    <!-- 4-Digit Verification Code Tile -->
-    <div style="margin:24px 0;text-align:center;">
-      <div style="display:inline-block;background-color:#090d16;border:1px solid #1e293b;border-radius:12px;padding:16px 32px;box-shadow:0 6px 14px rgba(0,0,0,0.12);">
-        <div style="color:#94a3b8;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-family:'JetBrains Mono',Consolas,monospace;">
-          Verification Code
-        </div>
-        <div style="color:#C6F36B;font-size:32px;font-weight:800;letter-spacing:12px;font-family:'JetBrains Mono',Consolas,monospace;padding-left:12px;">
-          ${code}
-        </div>
-      </div>
-      <div style="margin-top:8px;color:#64748b;font-size:12px;">
-        This link and code expire in <strong>${expiresInMinutes} minutes</strong>
-      </div>
-    </div>
-
     <!-- User-Requested Notice: "Ignore if not sent" -->
-    <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #64748b;border-radius:0 8px 8px 0;padding:14px 18px;margin:28px 0 8px;">
+    <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #64748b;border-radius:0 8px 8px 0;padding:14px 18px;margin:24px 0 8px;">
       <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:3px;">
         Did not request this reset?
       </div>
       <div style="font-size:12px;color:#64748b;line-height:1.5;">
-        If you didn't request a password reset, <strong>please ignore this email</strong>. Your password will remain unchanged and your account remains completely secure.
+        If you didn't request a password reset, <strong>please ignore this email</strong>. Your current password remains unchanged and your account is secure.
       </div>
     </div>
   `;
 
   return renderEmailShell({
-    previewText: `Reset your Sage X3 Desk password. Verification code: ${code}`,
-    headerBadge: 'PASSWORD RESET',
+    previewText: `Your Sage X3 Desk temporary password (valid for ${expiresInMinutes} minutes): ${tempPassword}`,
+    headerBadge: 'TEMP PASSWORD',
     headerBadgeColor: '#C6F36B',
-    title: 'Reset Your Sage X3 Desk Password',
+    title: 'Your Temporary Password — Sage X3 Desk',
     contentHtml,
     clientUrl,
   });

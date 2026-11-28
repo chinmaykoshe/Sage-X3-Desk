@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Forgot Password?</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Enter your work email to receive a password reset link and 4-digit code</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Enter your work email to receive a 10-minute temporary password</p>
                 </div>
               </div>
 
@@ -113,10 +113,13 @@ export default function ResetPasswordPage() {
               </div>
 
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Sending Link…' : 'Send Reset Link & Code'}
+                {loading ? 'Sending Temporary Password…' : 'Send Temporary Password'}
               </Button>
               <div className="text-center pt-1">
-                <Link to="/login" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+                <Link
+                  to={email ? `/login?email=${encodeURIComponent(email)}` : '/login'}
+                  className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+                >
                   <ArrowLeft className="h-3 w-3" /> Back to Sign In
                 </Link>
               </div>
@@ -131,16 +134,18 @@ export default function ResetPasswordPage() {
                   <CheckCircle2 className="h-6 w-6 text-green-600" />
                 </div>
               </div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Check Your Email</h2>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Temporary Password Sent</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                A password reset link and a 4-digit verification code have been sent directly to <strong>{email}</strong>.
-                Click the link in the email and enter your 4-digit code to set your new password.
+                We sent a temporary password (valid for <strong>10 minutes</strong>) to <strong>{email}</strong>.
+                Sign in with it and you will be prompted to set a new password.
               </p>
-              <div className="pt-2">
-                <Link to="/login" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
-                  <ArrowLeft className="h-3 w-3" /> Back to Sign In
-                </Link>
-              </div>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => navigate(`/login?email=${encodeURIComponent(email)}`)}
+              >
+                Continue to Sign In &rarr;
+              </Button>
             </div>
           )}
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, User, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -17,6 +17,8 @@ export default function LoginPage() {
   const { login, register: registerUser } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const prefilledEmail = searchParams.get('email');
 
   const {
     register,
@@ -25,7 +27,7 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm({
     defaultValues: {
-      email: localStorage.getItem('sagex3_remembered_email') || '',
+      email: prefilledEmail || localStorage.getItem('sagex3_remembered_email') || '',
       password: '',
       fullName: '',
       designation: 'Sage X3 Developer',

@@ -61,6 +61,7 @@ import CommandPalette from '../workspace/CommandPalette';
 import QuickCreateModals from '../workspace/QuickCreateModals';
 import TaskDrawer from '../workspace/TaskDrawer';
 import FloatingX3AI from '../ai/FloatingX3AI';
+import TempPasswordModal from '../auth/TempPasswordModal';
 
 dayjs.extend(relativeTime);
 
@@ -629,6 +630,7 @@ export default function AppLayout() {
       <QuickCreateModals />
       <TaskDrawer />
       <FloatingX3AI />
+      <TempPasswordModal />
     </div>
   );
 }

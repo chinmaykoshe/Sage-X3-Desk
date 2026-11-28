@@ -5,6 +5,7 @@ import {
   logout,
   getMe,
   updateProfile,
+  changePassword,
   forgotPassword,
   resetPassword,
   verifyEmail,
@@ -40,6 +41,7 @@ router.post('/resend-verification', validate(resendVerificationSchema), resendVe
 router.post('/logout', protect, logout);
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
+router.post('/change-password', protect, changePassword);
 
 // ─── Admin-only: Password Reset Management ────────────────────────────────────
 router.get('/admin/reset-requests', protect, authorizeRoles(ROLES.ADMIN), adminListResetRequests);
