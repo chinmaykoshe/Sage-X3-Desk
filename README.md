@@ -38,25 +38,6 @@ Clears stale ports, verifies Tailscale, warms up Ollama AI, and starts the backe
 
 ---
 
-## Environment Configuration
-
-### Frontend (`frontend/.env` or Vercel Env Vars)
-Use a **single** base URL (or comma-separated list for multi-node failover). `/api` is appended automatically for REST calls, and the root URL is used for Socket.IO:
-```env
-VITE_API_URL=https://chinmaysloq.tail43ed85.ts.net,https://gt-72.tail43ed85.ts.net
-```
-
-### Backend (`backend/.env`)
-```env
-PORT=5001
-MONGO_URI=mongodb://127.0.0.1:27017/sage_x3_desk
-CLIENT_URL=https://sage-x3-desk.vercel.app,http://localhost:5174
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen2.5-coder:1.5b
-```
-
----
-
 ## Useful Commands & Features
 
 - **Admin CMD Console**: Available in the UI under **Admin → Admin Console (CMD)** (`/admin/console`) for live logs, `health`, `tailscale`, `ai`, `db`, and `env` diagnostics.
