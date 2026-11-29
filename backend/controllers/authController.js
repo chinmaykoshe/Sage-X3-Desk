@@ -425,7 +425,13 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.validatedBody;
   const normalizedEmail = email.toLowerCase().trim();
   const user = await User.findOne({ email: normalizedEmail, isDeleted: false });
-  if (user && user.status !== 'Inactive') {
+  if (!user) {
+    throw new AppError('No account found with this email address.', 404);
+  }
+  if (user.status === 'Inactive') {
+    throw new AppError('This account is inactive. Please contact an administrator.', 403);
+  }
+  {
     const tempPassword = generateTempPassword();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     const salt = await bcrypt.genSalt(10);

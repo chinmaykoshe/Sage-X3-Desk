@@ -144,7 +144,11 @@ export default function ResetPasswordPage() {
               <Button
                 type="button"
                 className="w-full"
-                onClick={() => navigate(`/login?email=${encodeURIComponent(email)}&reset=1`)}
+                onClick={() =>
+                  navigate(`/login?email=${encodeURIComponent(email)}`, {
+                    state: { fromReset: true },
+                  })
+                }
               >
                 Continue to Sign In &rarr;
               </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, User, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -17,9 +17,10 @@ export default function LoginPage() {
   const { login, register: registerUser } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const prefilledEmail = searchParams.get('email');
-  const isFromReset = searchParams.get('reset') === '1';
+  const isFromReset = Boolean(location.state?.fromReset);
 
   const {
     register,
@@ -41,11 +42,15 @@ export default function LoginPage() {
     if (prefilledEmail) {
       setMode('login');
       setValue('email', prefilledEmail);
+      if (isFromReset) setValue('password', '');
       // Re-apply briefly after mount in case browser password manager autofill overwrites the ?email= param
-      const t = setTimeout(() => setValue('email', prefilledEmail), 120);
+      const t = setTimeout(() => {
+        setValue('email', prefilledEmail);
+        if (isFromReset) setValue('password', '');
+      }, 150);
       return () => clearTimeout(t);
     }
-  }, [prefilledEmail, setValue]);
+  }, [prefilledEmail, isFromReset, setValue]);
 
   const onSubmit = async (values) => {
     const cleanEmail = String(values.email || '').trim();
@@ -263,8 +268,9 @@ export default function LoginPage() {
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={isFromReset ? 'one-time-code' : 'current-password'}
                   {...register('password', { required: 'Password is required', minLength: { value: 6, message: 'Min 6 characters' } })}
-                  placeholder="••••••••"
+                  placeholder={isFromReset ? 'Enter temporary password' : '••••••••'}
                   className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-10 text-sm dark:border-slate-700 dark:bg-slate-800"
                 />
                 <button
