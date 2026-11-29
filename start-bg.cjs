@@ -149,7 +149,7 @@ function findMongodExecutable() {
     }
   }
   try {
-    const out = execSync('where mongod', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+    const out = execSync('where mongod', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }).trim();
     if (out) return out.split(/\r?\n/)[0];
   } catch {
     // not in PATH

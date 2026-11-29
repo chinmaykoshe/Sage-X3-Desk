@@ -23,7 +23,7 @@ function findTailscaleExe() {
   }
   try {
     const whichCmd = isWin ? 'where tailscale' : 'which tailscale';
-    const out = execSync(whichCmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+    const out = execSync(whichCmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }).trim();
     if (out) return out.split(/\r?\n/)[0];
   } catch {
     // not in path
@@ -71,7 +71,7 @@ async function main() {
   // 1. Check status JSON
   let statusData = null;
   try {
-    const out = execSync(`"${tailscaleExe}" status --json`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+    const out = execSync(`"${tailscaleExe}" status --json`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     statusData = JSON.parse(out);
   } catch (err) {
     console.log('  ⚠ Tailscale daemon is not running or not responding.');
@@ -98,7 +98,7 @@ async function main() {
   let funnelActive = false;
 
   try {
-    const fOut = execSync(`"${tailscaleExe}" funnel status`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+    const fOut = execSync(`"${tailscaleExe}" funnel status`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     if (/proxy.*5001/i.test(fOut) || /Funnel on/i.test(fOut)) {
       funnelActive = true;
       const m = fOut.match(/https:\/\/[^\s\)\/]+/);
@@ -117,7 +117,7 @@ async function main() {
     ];
     for (const cmd of funnelCmds) {
       try {
-        execSync(cmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+        execSync(cmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
         funnelActive = true;
         console.log(`  ✓ Tailscale Funnel activated: ${funnelUrl} -> http://127.0.0.1:5001`);
         break;

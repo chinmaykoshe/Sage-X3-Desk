@@ -1,6 +1,12 @@
 @echo off
 if "%~1"=="--bg" goto run_bg
-powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath 'cmd.exe' -ArgumentList '/c \"\"%~f0\" --bg\"' -WindowStyle Hidden"
+set "VBS=%TEMP%\sagex3_silent_%RANDOM%.vbs"
+(
+  echo Set WshShell = CreateObject("WScript.Shell"^)
+  echo WshShell.Run "cmd /c " ^& Chr(34^) ^& Chr(34^) ^& "%~f0" ^& Chr(34^) ^& " --bg" ^& Chr(34^), 0, False
+) > "%VBS%"
+wscript //nologo "%VBS%"
+del /f /q "%VBS%" >nul 2>&1
 exit /b 0
 
 :run_bg
