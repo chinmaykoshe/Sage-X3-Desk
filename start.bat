@@ -4,6 +4,7 @@ set "VBS=%TEMP%\sagex3_silent_%RANDOM%.vbs"
 (
   echo Set WshShell = CreateObject("WScript.Shell"^)
   echo WshShell.Run "cmd /c " ^& Chr(34^) ^& Chr(34^) ^& "%~f0" ^& Chr(34^) ^& " --bg" ^& Chr(34^), 0, False
+  echo WshShell.Run "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " ^& Chr(34^) ^& "%~dp0tray-app.ps1" ^& Chr(34^), 0, False
 ) > "%VBS%"
 wscript //nologo "%VBS%"
 del /f /q "%VBS%" >nul 2>&1
