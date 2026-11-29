@@ -890,8 +890,8 @@ export const execAdminConsoleCommand = asyncHandler(async (req, res) => {
     output = found.length ? found.join('\n') : '(No log entries found)';
   } else if (lower === 'tailscale') {
     try {
-      const tsStatus = execSync('tailscale status', { encoding: 'utf8', timeout: 4000 });
-      const tsFunnel = execSync('tailscale funnel status', { encoding: 'utf8', timeout: 4000 });
+      const tsStatus = execSync('tailscale status', { encoding: 'utf8', timeout: 4000, windowsHide: true });
+      const tsFunnel = execSync('tailscale funnel status', { encoding: 'utf8', timeout: 4000, windowsHide: true });
       output = `=== tailscale status ===\n${tsStatus.trim()}\n\n=== tailscale funnel status ===\n${tsFunnel.trim()}`;
     } catch (err) {
       output = `Tailscale CLI error: ${err.message}`;

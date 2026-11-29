@@ -45,7 +45,6 @@ export default function TeamPage() {
   });
 
   const loadUsers = async () => {
-    setLoading(true);
     try {
       const { data } = await api.get('/users', { params: { search: search || undefined, limit: 100 } });
       setUsers(data.data || []);

@@ -19,7 +19,6 @@ export default function ActivityLogsPage() {
   const [page, setPage] = useState(1);
 
   const loadLogs = async () => {
-    setLoading(true);
     try {
       const { data } = await api.get('/activity-logs', {
         params: {

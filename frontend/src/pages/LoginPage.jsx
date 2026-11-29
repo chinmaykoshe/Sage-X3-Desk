@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState(null);
   // Email verification state (after register when mailer is active)
   const [verifyState, setVerifyState] = useState(null); // { email, code, resending, error }
-  const { login, register: registerUser } = useAuth();
+  const { login, register: registerUser, loadUser } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -114,7 +114,8 @@ export default function LoginPage() {
       const { token } = res.data?.data || {};
       if (token) {
         setStoredToken(token, true);
-        window.location.href = '/';
+        await loadUser();
+        navigate('/');
       } else {
         navigate('/login');
       }

@@ -115,7 +115,6 @@ export default function TimesheetPage() {
   };
 
   const fetchEntries = async () => {
-    setLoading(true);
     try {
       const params = { limit: 400 };
       if (scope === 'mine' || !isManager) {

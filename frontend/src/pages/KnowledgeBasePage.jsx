@@ -24,7 +24,6 @@ export default function KnowledgeBasePage() {
   });
 
   const loadArticles = async () => {
-    setLoading(true);
     try {
       const { data } = await api.get('/knowledge-base', {
         params: { search: search || undefined, category: category || undefined },

@@ -28,7 +28,6 @@ export default function ClientsPage() {
   });
 
   const loadClients = async () => {
-    setLoading(true);
     try {
       const params = { limit: 100 };
       if (search) params.search = search;

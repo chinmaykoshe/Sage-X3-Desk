@@ -57,7 +57,6 @@ export default function EmailIntegrationPanel() {
   });
 
   const loadIntegrations = async () => {
-    setLoading(true);
     try {
       const { data } = await api.get('/email/integrations');
       setIntegrations(data.data || []);

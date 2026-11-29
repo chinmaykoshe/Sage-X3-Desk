@@ -75,7 +75,6 @@ export default function ApprovalInboxPage({ queue = 'all' }) {
   const [showFilters, setShowFilters] = useState(true);
 
   const loadDrafts = useCallback(async () => {
-    setLoading(true);
     try {
       // Fetch filtered drafts (what appears in the grid) AND global counts in parallel
       const [filteredRes, allCountsRes] = await Promise.all([

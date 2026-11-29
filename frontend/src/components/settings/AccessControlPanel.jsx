@@ -34,7 +34,6 @@ export default function AccessControlPanel() {
   const [groupModal, setGroupModal] = useState({ open: false, name: '', description: '', screens: [] });
 
   const loadMeta = useCallback(async () => {
-    setLoading(true);
     try {
       const [sRes, gRes] = await Promise.all([api.get('/rbac/screens'), api.get('/rbac/groups')]);
       setScreens(sRes.data.data || []);

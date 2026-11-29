@@ -96,7 +96,6 @@ export default function AdminMonitoringPage() {
   }, [users, selectedEmployeeId]);
 
   const loadTabData = useCallback(async () => {
-    setLoading(true);
     try {
       if (tab === 'overview') {
         const { data } = await api.get('/monitoring/overview');

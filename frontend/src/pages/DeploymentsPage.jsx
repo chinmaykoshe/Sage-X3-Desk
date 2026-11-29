@@ -31,7 +31,6 @@ export default function DeploymentsPage() {
   const promoteForm = useForm();
 
   const loadAll = async () => {
-    setLoading(true);
     try {
       const [dRes, cRes, tRes] = await Promise.all([
         api.get('/deployments', { params: { environment: envFilter || undefined, limit: 100 } }),

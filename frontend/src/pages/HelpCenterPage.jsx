@@ -90,7 +90,6 @@ export default function HelpCenterPage() {
   const [showFilters, setShowFilters] = useState(true);
 
   const loadTickets = useCallback(async () => {
-    setLoading(true);
     try {
       const { data } = await api.get('/help-tickets', {
         params: {

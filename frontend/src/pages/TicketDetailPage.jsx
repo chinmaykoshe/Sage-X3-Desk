@@ -1593,7 +1593,7 @@ export default function TicketDetailPage() {
                           addToast(data.message || 'Tickets merged successfully', 'success');
                           closeMerge();
                           notifyLocalMutation?.('ticket');
-                          loadTicket();
+                          loadTicket(true);
                         } catch (err) {
                           addToast(getApiError(err, 'Failed to merge tickets'), 'error');
                         } finally {
@@ -1770,7 +1770,7 @@ export default function TicketDetailPage() {
               addToast(data.message || 'Ticket carried forward & Timesheet updated', 'success');
               setCarryForwardModal((p) => ({ ...p, open: false }));
               notifyLocalMutation?.('ticket');
-              loadTicket();
+              loadTicket(true);
             } catch (err) {
               addToast(getApiError(err, 'Failed to carry forward'), 'error');
             } finally {

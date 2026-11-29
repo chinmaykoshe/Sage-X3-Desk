@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -48,6 +48,7 @@ export default function TicketsPage() {
     suppressSocketSync,
   } = useWorkspace();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState('board'); // board | list | timeline
   const [groupBy, setGroupBy] = useState('status');
@@ -299,7 +300,7 @@ export default function TicketsPage() {
         {
           label: 'Open Full Page',
           icon: ExternalLink,
-          onClick: () => window.open(`/tickets/${contextMenu.item._id}`, '_self'),
+          onClick: () => navigate(`/tickets/${contextMenu.item._id}`),
         },
         { divider: true },
         {

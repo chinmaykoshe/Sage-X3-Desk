@@ -31,7 +31,6 @@ export default function ReportsPage() {
   const [timeReport, setTimeReport] = useState(null);
 
   const loadReports = async () => {
-    setLoading(true);
     try {
       const params = { range };
       if (range === 'custom') {

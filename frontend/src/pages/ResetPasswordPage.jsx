@@ -11,7 +11,7 @@ export default function ResetPasswordPage() {
   const token = searchParams.get('token');
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { login } = useAuth();
+  const { loadUser } = useAuth();
 
   // ── State ──────────────────────────────────────────────────────────────────
   // Phase: 'request' | 'submitted' | 'reset' | 'done'
@@ -63,7 +63,10 @@ export default function ResetPasswordPage() {
       // Auto login with returned token
       if (res.data?.data?.token) {
         setStoredToken(res.data.data.token, true);
-        setTimeout(() => { window.location.href = '/'; }, 1200);
+        setTimeout(async () => {
+          await loadUser();
+          navigate('/');
+        }, 1200);
       } else {
         setTimeout(() => navigate('/login'), 1200);
       }

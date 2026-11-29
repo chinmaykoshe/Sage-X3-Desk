@@ -18,11 +18,10 @@ export default function ServerOutageOverlay() {
     retryingRef.current = true;
     setRetrying(true);
     try {
-      const result = await checkServersHealth({ force: true });
+      await checkServersHealth({ force: true });
       setNodes(getMaskedNodeStatuses());
-      if (result.online) {
-        window.location.reload();
-      }
+      // checkServersHealth clears the outage overlay when a server responds;
+      // the running React app can resume without a document reload.
     } finally {
       retryingRef.current = false;
       setRetrying(false);

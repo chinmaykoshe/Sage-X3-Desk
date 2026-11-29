@@ -28,7 +28,6 @@ export default function ProjectsPage() {
   const { register, handleSubmit, reset } = useForm({ defaultValues: { status: 'Active', progressPercentage: 0 } });
 
   const loadAll = async () => {
-    setLoading(true);
     try {
       const [pRes, cRes, uRes] = await Promise.all([
         api.get('/projects?limit=100'),

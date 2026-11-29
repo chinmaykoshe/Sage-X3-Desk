@@ -59,6 +59,16 @@ export function AuthProvider({ children }) {
     loadUser();
   }, [loadUser]);
 
+  useEffect(() => {
+    const clearUser = () => {
+      setUser(null);
+      setNotifications([]);
+      setUnreadCount(0);
+    };
+    window.addEventListener('sagex:unauthorized', clearUser);
+    return () => window.removeEventListener('sagex:unauthorized', clearUser);
+  }, []);
+
   // Connect Socket.IO on local Vite proxy runtime; poll notifications gently on serverless proxy origins
   useEffect(() => {
     const token = getStoredToken();

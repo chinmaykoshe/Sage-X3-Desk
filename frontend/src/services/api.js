@@ -252,8 +252,10 @@ api.interceptors.response.use(
     const isEmailEndpoint = reqUrl.includes('/email/');
     if (status === 401 && !isEmailEndpoint && !reqUrl.includes('/auth/login')) {
       clearStoredToken();
+      window.dispatchEvent(new CustomEvent('sagex:unauthorized'));
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+        window.history.replaceState({}, '', '/login');
+        window.dispatchEvent(new PopStateEvent('popstate'));
       }
     }
 

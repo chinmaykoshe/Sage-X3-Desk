@@ -72,7 +72,6 @@ export default function EmailInboxPage() {
   const [showFilters, setShowFilters] = useState(true);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     try {
       if (tab === 'Logs') {
         const { data } = await api.get('/email/logs');
