@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import api, { clearStoredToken, getStoredToken, setStoredToken } from '../services/api';
+import api, {
+  clearStoredToken,
+  ensureHealthyEndpoint,
+  getCandidateSocketEndpoints,
+  getStoredToken,
+  setStoredToken,
+} from '../services/api';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext();
@@ -26,10 +32,13 @@ export function AuthProvider({ children }) {
   const loadUser = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
+      // Pre-select the fastest healthy server in background so Login/Reset doesn't buffer on a dead primary node
+      ensureHealthyEndpoint().catch(() => {});
       setLoading(false);
       return;
     }
     try {
+      await ensureHealthyEndpoint();
       const { data } = await api.get('/auth/me');
       setUser(data.data);
       fetchNotifications();
@@ -60,22 +69,19 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const candidateSocketUrls = (
-      import.meta.env.VITE_SOCKET_URL ||
-      import.meta.env.VITE_BACKEND_URL ||
-      import.meta.env.VITE_API_URL ||
-      '/'
-    )
-      .split(',')
-      .map((u) => u.trim().replace(/\/api\/?$/i, '').replace(/\/+$/, ''))
-      .filter(Boolean);
+    const candidateSocketUrls = getCandidateSocketEndpoints();
 
-    let activeIdx = 0;
     let s = null;
+    let disposed = false;
 
     function connectSocket(idx) {
+      if (disposed) return;
       const url = candidateSocketUrls[idx] || candidateSocketUrls[0] || '/';
-      const inst = io(url, { auth: { token }, timeout: 7000 });
+      const inst = io(url, {
+        auth: { token },
+        timeout: 6000,
+        reconnectionAttempts: 2,
+      });
 
       inst.on('connect_error', () => {
         if (candidateSocketUrls.length > 1 && idx + 1 < candidateSocketUrls.length) {
@@ -100,9 +106,10 @@ export function AuthProvider({ children }) {
       setSocket(inst);
     }
 
-    connectSocket(activeIdx);
+    connectSocket(0);
 
     return () => {
+      disposed = true;
       if (s) s.disconnect();
     };
   }, [user?._id]);
@@ -116,7 +123,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
-    const { data } = await api.post('/auth/register', payload);
+    const { data } = await api.post('/auth/register', payload, { timeout: 25000 });
     if (data.data?.pending) {
       return data.data;
     }

@@ -28,13 +28,15 @@ export default function ResetPasswordPage() {
   // ── Handlers ──────────────────────────────────────────────────────────────
   const handleRequest = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return;
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email });
+      await api.post('/auth/forgot-password', { email: cleanEmail }, { timeout: 25000 });
+      setEmail(cleanEmail);
       setPhase('submitted');
     } catch (err) {
-      addToast(getApiError(err, 'Failed to submit request'), 'error');
+      addToast(getApiError(err, 'Failed to send temporary password'), 'error');
     } finally {
       setLoading(false);
     }
@@ -142,7 +144,7 @@ export default function ResetPasswordPage() {
               <Button
                 type="button"
                 className="w-full"
-                onClick={() => navigate(`/login?email=${encodeURIComponent(email)}`)}
+                onClick={() => navigate(`/login?email=${encodeURIComponent(email)}&reset=1`)}
               >
                 Continue to Sign In &rarr;
               </Button>

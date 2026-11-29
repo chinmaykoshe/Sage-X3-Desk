@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, User, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api, { getApiError, setStoredToken } from '../services/api';
@@ -19,11 +19,14 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefilledEmail = searchParams.get('email');
+  const isFromReset = searchParams.get('reset') === '1';
 
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm({
     defaultValues: {
@@ -34,25 +37,36 @@ export default function LoginPage() {
     },
   });
 
+  useEffect(() => {
+    if (prefilledEmail) {
+      setMode('login');
+      setValue('email', prefilledEmail);
+    }
+  }, [prefilledEmail, setValue]);
+
   const onSubmit = async (values) => {
+    const cleanEmail = String(values.email || '').trim();
     setSubmitting(true);
     try {
       if (mode === 'login') {
         localStorage.setItem('sagex3_remember', String(rememberMe));
         if (rememberMe) {
-          localStorage.setItem('sagex3_remembered_email', values.email);
+          localStorage.setItem('sagex3_remembered_email', cleanEmail);
         } else {
           localStorage.removeItem('sagex3_remembered_email');
         }
-        await login(values.email, values.password, rememberMe);
-        addToast('Welcome back to Sage X3 Desk');
+        const loggedInUser = await login(cleanEmail, values.password, rememberMe);
+        if (!loggedInUser?.mustChangePassword) {
+          addToast('Welcome back to Sage X3 Desk');
+        }
         navigate('/');
       } else {
-        const res = await registerUser(values);
+        const res = await registerUser({ ...values, email: cleanEmail });
         // If mailer is active, server returns { pending: true, email }
         const data = res?.data?.data || res;
         if (data?.pending) {
-          setVerifyState({ email: data.email || values.email, code: '', resending: false, error: null });
+          setVerifyState({ email: data.email || cleanEmail, code: '', resending: false, error: null });
+          addToast('Verification code sent — check your inbox');
         } else {
           addToast('Account created successfully');
           navigate('/');
@@ -63,7 +77,7 @@ export default function LoginPage() {
       addToast(errMsg, 'error');
       // If server asks for email verification, automatically show OTP screen
       if (err.response?.status === 403 && /verify.*email/i.test(errMsg)) {
-        setVerifyState({ email: values.email, code: '', resending: false, error: null });
+        setVerifyState({ email: cleanEmail, code: '', resending: false, error: null });
       }
     } finally {
       setSubmitting(false);
@@ -97,7 +111,7 @@ export default function LoginPage() {
   const handleResend = async () => {
     setVerifyState((v) => ({ ...v, resending: true, error: null }));
     try {
-      await api.post('/auth/resend-verification', { email: verifyState.email });
+      await api.post('/auth/resend-verification', { email: verifyState.email }, { timeout: 25000 });
       addToast('Verification code resent — check your inbox');
     } catch (err) {
       setVerifyState((v) => ({ ...v, error: getApiError(err, 'Could not resend code') }));
@@ -122,10 +136,19 @@ export default function LoginPage() {
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          {isFromReset && mode === 'login' && !verifyState && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-2.5 text-xs text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-200">
+              <KeyRound className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <span>
+                Enter the <strong>10-minute temporary password</strong> sent to your email. You&apos;ll be prompted to set a new password right after signing in.
+              </span>
+            </div>
+          )}
+
           <div className="mb-5 flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
-              onClick={() => { if (!verifyState) setMode('login'); }}
+              onClick={() => { if (!verifyState) { setMode('login'); clearErrors(); } }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
@@ -136,7 +159,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => { if (!verifyState) setMode('register'); }}
+              onClick={() => { if (!verifyState) { setMode('register'); clearErrors(); } }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'register'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'

@@ -165,18 +165,54 @@ export const login = asyncHandler(async (req, res) => {
 // ─── Existing: register ───────────────────────────────────────────────────────
 export const register = asyncHandler(async (req, res) => {
   const { fullName, email, password, contactNumber, designation, department } = req.validatedBody;
-  const existing = await User.findOne({ email: email.toLowerCase() });
+  const normalizedEmail = email.toLowerCase().trim();
+  const existing = await User.findOne({ email: normalizedEmail });
+
+  const mailerReady = await isMailerConfigured();
+
   if (existing) {
+    // If account was left unverified (Pending), allow re-registering / resending OTP instead of trapping them with 409
+    if (existing.status === 'Pending' && !existing.isDeleted && mailerReady) {
+      existing.fullName = fullName;
+      existing.password = password;
+      if (contactNumber !== undefined) existing.contactNumber = contactNumber;
+      if (designation) existing.designation = designation;
+      if (department) existing.department = department;
+      await existing.save();
+
+      const clientUrl = getClientOrigin(req);
+      const code = generate4DigitCode();
+      await SignupVerification.findOneAndDelete({ email: normalizedEmail });
+      await SignupVerification.create({
+        email: normalizedEmail,
+        codeHash: sha256(code),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      });
+      const mailRes = await sendEmailNotification({
+        to: normalizedEmail,
+        subject: 'Verify your Sage X3 Desk account',
+        html: getVerifyEmailTemplate({ fullName, code, expiresInMinutes: 15, clientUrl }),
+        text: `Your Sage X3 Desk verification code is: ${code}. It expires in 15 minutes.`,
+      });
+      if (!mailRes.sent) {
+        throw new AppError(`Could not send verification email (${mailRes.reason || 'SMTP error'}). Please check Mailer settings.`, 503);
+      }
+      return sendSuccess(
+        res,
+        { pending: true, email: existing.email, message: 'Check your email for a 4-digit verification code.' },
+        'Verification code sent — please verify your email',
+        200
+      );
+    }
     throw new AppError('An account with this email already exists.', 409);
   }
 
-  const mailerReady = await isMailerConfigured();
   const employeeId = await getNextSequence('employee', 'EMP', 101);
 
   const user = await User.create({
     employeeId,
     fullName,
-    email: email.toLowerCase(),
+    email: normalizedEmail,
     password,
     contactNumber,
     designation,
@@ -199,14 +235,14 @@ export const register = asyncHandler(async (req, res) => {
     // Send verification code with Sage X3 Desk branded UI template
     const clientUrl = getClientOrigin(req);
     const code = generate4DigitCode();
-    await SignupVerification.findOneAndDelete({ email: email.toLowerCase() });
+    await SignupVerification.findOneAndDelete({ email: normalizedEmail });
     await SignupVerification.create({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       codeHash: sha256(code),
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     });
-    await sendEmailNotification({
-      to: email.toLowerCase(),
+    const mailRes = await sendEmailNotification({
+      to: normalizedEmail,
       subject: 'Verify your Sage X3 Desk account',
       html: getVerifyEmailTemplate({
         fullName,
@@ -216,6 +252,12 @@ export const register = asyncHandler(async (req, res) => {
       }),
       text: `Your Sage X3 Desk verification code is: ${code}. It expires in 15 minutes.`,
     });
+    if (!mailRes.sent) {
+      // Roll back Pending user & verification so they aren't stuck in unverified state
+      await SignupVerification.deleteOne({ email: normalizedEmail });
+      await User.deleteOne({ _id: user._id });
+      throw new AppError(`Registration email failed (${mailRes.reason || 'SMTP error'}). Please check Mailer settings.`, 503);
+    }
     return sendSuccess(
       res,
       { pending: true, email: user.email, message: 'Check your email for a 4-digit verification code.' },
@@ -381,26 +423,21 @@ export const changePassword = asyncHandler(async (req, res) => {
 // ─── NEW: Forgot password (sends 10-min temporary password directly, no OTP/admin) ──
 export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.validatedBody;
-  // Always return 200 to prevent user enumeration
-  const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail, isDeleted: false });
   if (user && user.status !== 'Inactive') {
     const tempPassword = generateTempPassword();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     const salt = await bcrypt.genSalt(10);
 
+    const prevTempHash = user.tempPasswordHash;
+    const prevTempExp = user.tempPasswordExpiresAt;
+    const prevMustChange = user.mustChangePassword;
+
     user.tempPasswordHash = await bcrypt.hash(tempPassword, salt);
     user.tempPasswordExpiresAt = expiresAt;
     user.mustChangePassword = true;
     await user.save();
-
-    const request = await PasswordResetRequest.create({
-      user: user._id,
-      email: email.toLowerCase(),
-      reason: 'Temporary password (10 min)',
-      expiresAt,
-      status: 'LINK_SENT',
-      sentAt: new Date(),
-    });
 
     const clientUrl = getClientOrigin(req);
     const loginUrl = `${clientUrl}/login?email=${encodeURIComponent(user.email)}`;
@@ -418,12 +455,30 @@ export const forgotPassword = asyncHandler(async (req, res) => {
       text: `Your temporary password for Sage X3 Desk is: ${tempPassword}\n\nIt is valid for 10 minutes. Sign in at ${loginUrl} and change your password after logging in.\n\nIf you did not request this, please ignore this email.`,
     });
 
-    request.mailDelivery = emailResult;
-    await request.save();
+    if (!emailResult.sent) {
+      user.tempPasswordHash = prevTempHash || null;
+      user.tempPasswordExpiresAt = prevTempExp || null;
+      user.mustChangePassword = Boolean(prevMustChange);
+      await user.save();
+      throw new AppError(
+        `Unable to deliver temporary password email (${emailResult.reason || 'SMTP not configured'}). Please contact an administrator or configure Mailer settings.`,
+        503
+      );
+    }
+
+    await PasswordResetRequest.create({
+      user: user._id,
+      email: normalizedEmail,
+      reason: 'Temporary password (10 min)',
+      expiresAt,
+      status: 'LINK_SENT',
+      sentAt: new Date(),
+      mailDelivery: emailResult,
+    });
   }
   return sendSuccess(
     res,
-    {},
+    { sent: true },
     'If an account with that email exists, a 10-minute temporary password has been sent directly to your email.'
   );
 });
