@@ -16,7 +16,7 @@ import {
   verifySyncToken,
   startPeerSyncLoop,
 } from './services/peerSyncService.js';
-import { invalidateMailerCache } from './utils/email.js';
+import { invalidateMailerCache, sendEmailNotification } from './utils/email.js';
 import {
   setSocketIO,
   registerUserSocket,
@@ -111,6 +111,33 @@ async function startServer() {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, message: err.message }));
         });
+      return;
+    }
+    if ((req.url || '').split('?')[0] === '/_gateway/mail/relay' && req.method === 'POST') {
+      if (!verifySyncToken(req.headers['x-gateway-token'])) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unauthorized mail relay token' }));
+        return;
+      }
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          sendEmailNotification({ ...body, _skipRelay: true })
+            .then((result) => {
+              res.writeHead(result.sent ? 200 : 502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(result));
+            })
+            .catch((err) => {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ sent: false, reason: err.message }));
+            });
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ sent: false, reason: err.message }));
+        }
+      });
       return;
     }
     if ((req.url || '').split('?')[0] === '/_gateway/sync/push' && req.method === 'POST') {

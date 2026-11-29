@@ -461,7 +461,9 @@ export const forgotPassword = asyncHandler(async (req, res) => {
       user.mustChangePassword = Boolean(prevMustChange);
       await user.save();
       throw new AppError(
-        `Unable to deliver temporary password email (${emailResult.reason || 'SMTP not configured'}). Please contact an administrator or configure Mailer settings.`,
+        emailResult.reason === 'SMTP not configured'
+          ? 'Mailer is not configured on this server. Please configure Settings → Mailer.'
+          : `Could not send temporary password email (${emailResult.reason}). Check firewall/network access to SMTP.`,
         422
       );
     }
