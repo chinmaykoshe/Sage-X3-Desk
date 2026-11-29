@@ -5,6 +5,7 @@ import api, {
   ensureHealthyEndpoint,
   getCandidateSocketEndpoints,
   getStoredToken,
+  isLocalRuntime,
   setStoredToken,
 } from '../services/api';
 import { useToast } from './ToastContext';
@@ -58,7 +59,7 @@ export function AuthProvider({ children }) {
     loadUser();
   }, [loadUser]);
 
-  // Connect Socket.IO when authenticated
+  // Connect Socket.IO on local Vite proxy runtime; poll notifications gently on serverless proxy origins
   useEffect(() => {
     const token = getStoredToken();
     if (!user || !token) {
@@ -66,7 +67,14 @@ export function AuthProvider({ children }) {
         socket.disconnect();
         setSocket(null);
       }
-      return;
+      return undefined;
+    }
+
+    if (!isLocalRuntime) {
+      const pollTimer = setInterval(() => {
+        fetchNotifications();
+      }, 30000);
+      return () => clearInterval(pollTimer);
     }
 
     const candidateSocketUrls = getCandidateSocketEndpoints();
@@ -112,7 +120,7 @@ export function AuthProvider({ children }) {
       disposed = true;
       if (s) s.disconnect();
     };
-  }, [user?._id]);
+  }, [user?._id, fetchNotifications, loadUser, addToast]);
 
   const login = async (email, password, rememberMe = true) => {
     const { data } = await api.post('/auth/login', { email, password });

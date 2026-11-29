@@ -25,6 +25,30 @@ import Loader from '../components/ui/Loader';
 
 const STATUS_TABS = ['All', 'Pending Review', 'Processed', 'Unmatched', 'Failed', 'Ignored', 'Logs'];
 
+function sanitizeHtml(html = '') {
+  if (!html || typeof window === 'undefined' || typeof DOMParser === 'undefined') return '';
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  doc
+    .querySelectorAll('script, style, iframe, object, embed, link, meta, base, form')
+    .forEach((el) => el.remove());
+
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value || '').trim().toLowerCase();
+      if (name.startsWith('on') || name === 'srcdoc') {
+        el.removeAttribute(attr.name);
+      } else if (
+        ['href', 'src', 'xlink:href', 'formaction'].includes(name) &&
+        (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return doc.body.innerHTML;
+}
+
 export default function EmailInboxPage() {
   const { clients, tickets } = useWorkspace();
   const { addToast } = useToast();
@@ -410,7 +434,7 @@ export default function EmailInboxPage() {
             {selected.htmlBody ? (
               <div
                 className="max-h-64 overflow-y-auto rounded-xl border border-[#E8E8E5] dark:border-[#26282D] p-3 bg-white dark:bg-[#141518]"
-                dangerouslySetInnerHTML={{ __html: selected.htmlBody }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(selected.htmlBody) }}
               />
             ) : (
               <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl bg-[#F4F4F2] dark:bg-black/30 p-3 font-sans">

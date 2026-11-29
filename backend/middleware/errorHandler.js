@@ -56,9 +56,14 @@ export const errorHandler = (err, req, res, next) => {
     });
   }
 
+  const clientMessage =
+    process.env.NODE_ENV === 'production' && statusCode >= 500
+      ? 'An internal server error occurred. Please try again later.'
+      : message;
+
   res.status(statusCode).json({
     success: false,
-    message,
-    ...(details ? { details } : {}),
+    message: clientMessage,
+    ...(details && !(process.env.NODE_ENV === 'production' && statusCode >= 500) ? { details } : {}),
   });
 };

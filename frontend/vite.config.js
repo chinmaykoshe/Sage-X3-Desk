@@ -1,8 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  build: {
+    sourcemap: false,
+  },
+  esbuild:
+    mode === 'production'
+      ? { drop: ['console', 'debugger'] }
+      : undefined,
   server: {
     port: 5174,
     strictPort: true, // fail fast instead of silently moving to 5175
@@ -21,4 +28,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

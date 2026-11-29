@@ -1,8 +1,10 @@
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import { isMongoConnected, getDbHealth } from '../../db/connection.js';
 import { checkOllamaStatus } from '../../ai/services/ollamaService.js';
 import { isMailerConfigured, getMailerStatus } from '../utils/email.js';
 import { getEmailSchedulerStatus } from '../services/email/emailScheduler.js';
+import { getJwtSecret } from '../middleware/auth.js';
 import EmailIntegration from '../../db/models/EmailIntegration.js';
 import authRoutes from './authRoutes.js';
 import clientRoutes from './clientRoutes.js';
@@ -29,18 +31,40 @@ import helpTicketRoutes from './helpTicketRoutes.js';
 
 const router = Router();
 
+function hasValidAuthToken(req) {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith('Bearer ')) return false;
+  try {
+    jwt.verify(auth.split(' ')[1], getJwtSecret());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 router.get('/health', async (req, res) => {
   const mongoConnected = isMongoConnected();
+
+  // Unauthenticated callers receive only minimal availability status (no stack/DB/SMTP/Ollama/infra details)
+  if (!hasValidAuthToken(req)) {
+    return res.status(mongoConnected ? 200 : 503).json({
+      success: mongoConnected,
+      status: mongoConnected ? 'operational' : 'unavailable',
+      message: mongoConnected ? 'Service operational' : 'Service unavailable',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   const dbHealth = getDbHealth();
   const [ollama, mailerConfigured, integrationsCount] = await Promise.all([
-    checkOllamaStatus().catch((err) => ({ available: false, modelReady: false, error: err.message })),
+    checkOllamaStatus().catch(() => ({ available: false, modelReady: false })),
     isMailerConfigured().catch(() => false),
     mongoConnected ? EmailIntegration.countDocuments({ isActive: true }).catch(() => 0) : Promise.resolve(0),
   ]);
   const mailerStatus = getMailerStatus();
   const scheduler = getEmailSchedulerStatus();
 
-  res.status(mongoConnected ? 200 : 503).json({
+  return res.status(mongoConnected ? 200 : 503).json({
     success: mongoConnected,
     message: mongoConnected ? 'Sage X3 Desk API is operational' : 'Local database unavailable',
     backend: {
@@ -52,17 +76,12 @@ router.get('/health', async (req, res) => {
     ollama,
     mailer: {
       configured: mailerConfigured,
-      host: mailerStatus.host || '',
       hasPassword: Boolean(mailerStatus.hasPassword),
     },
     emailScheduler: {
       active: scheduler.active,
       queueLength: scheduler.queueLength,
       integrationsCount,
-    },
-    tailscale: {
-      gatewayConfigured: Boolean(process.env.MONGO_GATEWAY_URL || process.env.AI_GATEWAY_URL),
-      realtimeRelayConfigured: Boolean(process.env.REALTIME_GATEWAY_URL),
     },
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),

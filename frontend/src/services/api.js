@@ -19,78 +19,33 @@ export function clearStoredToken() {
   sessionStorage.removeItem('sagex3_token');
 }
 
-// ── Multi-Server Failover Configuration ───────────────────────────────────────
-// Support single base URL (e.g. "https://chinmaysloq.tail43ed85.ts.net") or comma-separated list.
-// Automatically appends "/api" when needed.
-const isLocalHost =
+// ── Same-Origin Proxy Configuration ───────────────────────────────────────────
+// Locally, Vite dev server proxies "/api" to the local Express backend.
+// In production (Vercel), "/api/*" is reverse-proxied server-side via "/api/proxy",
+// so internal backend/Tailscale hostnames never appear in the JS bundle, Console, or Network tab.
+export const isLocalRuntime =
   typeof window !== 'undefined' &&
   ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
-const configuredUrls = [
-  import.meta.env.VITE_BACKEND_URL,
-  import.meta.env.VITE_API_URL,
-  import.meta.env.VITE_FALLBACK_API_URLS,
-]
-  .filter(Boolean)
-  .flatMap((str) => String(str).split(','))
-  .map((u) => {
-    const clean = u.trim().replace(/\/+$/, '');
-    if (!clean) return '';
-    if (clean === '/api' || clean.endsWith('/api')) return clean;
-    return `${clean}/api`;
-  })
-  .filter(Boolean);
+export const SERVER_ENDPOINTS = ['/api'];
 
-// Only include relative '/api' when running locally or when no external nodes are configured.
-// On Vercel static hosting, '/api' returns Vite's 200 index.html fallback, which must not mask real node outages.
-if (isLocalHost || configuredUrls.length === 0) {
-  configuredUrls.push('/api');
-}
-
-export const SERVER_ENDPOINTS = [...new Set(configuredUrls)];
-
-// Restore last known healthy node from sessionStorage to avoid waiting on a dead primary node after refresh
-function getInitialEndpointIndex() {
-  try {
-    const saved = sessionStorage.getItem('sagex3_active_endpoint');
-    if (saved) {
-      const idx = SERVER_ENDPOINTS.indexOf(saved);
-      if (idx !== -1) return idx;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 0;
-}
-
-let activeEndpointIndex = getInitialEndpointIndex();
+let activeEndpointIndex = 0;
 let isOutageActive = false;
 let _healthProbePromise = null;
 const outageListeners = new Set();
 const nodeStatusMap = {}; // endpoint -> 'checking' | 'online' | 'offline'
+let maskedNodeStatuses = [{ key: 'node-1', label: 'Primary Server', status: 'offline' }];
 
 export function getActiveEndpoint() {
   return SERVER_ENDPOINTS[activeEndpointIndex] || SERVER_ENDPOINTS[0];
 }
 
 export function getActiveSocketEndpoint() {
-  const apiUrl = getActiveEndpoint();
-  if (!apiUrl || apiUrl === '/api') return '/';
-  return apiUrl.replace(/\/api\/?$/i, '').replace(/\/+$/, '') || '/';
+  return '/';
 }
 
 export function getCandidateSocketEndpoints() {
-  const ordered = [
-    getActiveEndpoint(),
-    ...SERVER_ENDPOINTS.filter((_, i) => i !== activeEndpointIndex),
-  ];
-  return [
-    ...new Set(
-      ordered.map((u) =>
-        u === '/api' ? '/' : u.replace(/\/api\/?$/i, '').replace(/\/+$/, '') || '/'
-      )
-    ),
-  ];
+  return ['/'];
 }
 
 export function getNodeStatuses() {
@@ -98,11 +53,28 @@ export function getNodeStatuses() {
 }
 
 export function getMaskedNodeStatuses() {
+  if (Array.isArray(maskedNodeStatuses) && maskedNodeStatuses.length > 0) {
+    return maskedNodeStatuses.map((n) => ({ ...n }));
+  }
   return SERVER_ENDPOINTS.map((ep, idx) => ({
     key: `node-${idx + 1}`,
     label: idx === 0 ? 'Primary Server' : `Failover Server ${idx}`,
     status: nodeStatusMap[ep] || 'offline',
   }));
+}
+
+function updateMaskedNodeStatuses(nodes, fallbackStatus) {
+  if (Array.isArray(nodes) && nodes.length > 0) {
+    maskedNodeStatuses = nodes.map((n, idx) => ({
+      key: String(n.key || `node-${idx + 1}`),
+      label: String(n.label || (idx === 0 ? 'Primary Server' : `Failover Server ${idx}`)),
+      status: ['online', 'offline', 'checking'].includes(n.status) ? n.status : fallbackStatus,
+    }));
+  } else {
+    maskedNodeStatuses = [
+      { key: 'node-1', label: 'Primary Server', status: fallbackStatus },
+    ];
+  }
 }
 
 export function onServerOutageChange(listener) {
@@ -156,17 +128,20 @@ export async function checkServersHealth({ force = false } = {}) {
 
     const probes = SERVER_ENDPOINTS.map((candidate, index) =>
       axios
-        .get(`${candidate}/health`, { timeout: 3500 })
+        .get(`${candidate}/health`, { timeout: 6000 })
         .then((res) => {
           if (isValidHealthResponse(res)) {
             nodeStatusMap[candidate] = 'online';
+            updateMaskedNodeStatuses(res.data?.nodes, 'online');
             return { index, candidate, data: res.data };
           }
           nodeStatusMap[candidate] = 'offline';
+          updateMaskedNodeStatuses(res.data?.nodes, 'offline');
           throw new Error('Invalid health payload');
         })
         .catch((err) => {
           nodeStatusMap[candidate] = 'offline';
+          updateMaskedNodeStatuses(err?.response?.data?.nodes, 'offline');
           throw err;
         })
     );
@@ -196,19 +171,18 @@ export async function ensureHealthyEndpoint() {
   if (_startupChecked) return getActiveEndpoint();
   _startupChecked = true;
 
-  if (SERVER_ENDPOINTS.length <= 1) return getActiveEndpoint();
-
-  // Quick probe on current active node first (1.8s); if slow/dead, race all nodes in parallel
   const current = getActiveEndpoint();
   try {
-    const res = await axios.get(`${current}/health`, { timeout: 1800 });
+    const res = await axios.get(`${current}/health`, { timeout: 6000 });
     if (isValidHealthResponse(res)) {
       nodeStatusMap[current] = 'online';
+      updateMaskedNodeStatuses(res.data?.nodes, 'online');
       setServerOutageState(false);
       return current;
     }
-  } catch {
+  } catch (err) {
     nodeStatusMap[current] = 'offline';
+    updateMaskedNodeStatuses(err?.response?.data?.nodes, 'offline');
   }
 
   const race = await checkServersHealth();
@@ -256,6 +230,7 @@ api.interceptors.response.use(
       const failedBase = originalRequest.baseURL || getActiveEndpoint();
       const failedIdx = SERVER_ENDPOINTS.indexOf(failedBase);
       nodeStatusMap[failedBase] = 'offline';
+      updateMaskedNodeStatuses(error.response?.data?.nodes, 'offline');
 
       const tried = originalRequest._triedIndices || new Set();
       if (failedIdx !== -1) tried.add(failedIdx);

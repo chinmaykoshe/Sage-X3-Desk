@@ -41,10 +41,11 @@ const SYNC_MODELS = [
   ['Counter', Counter],
 ];
 
-const DEFAULT_GATEWAY_SECRET = 'sage_x3_desk_gateway_secret_2026';
+const DEV_GATEWAY_SECRET =
+  process.env.NODE_ENV === 'production' ? '' : 'sage_x3_desk_gateway_secret_2026';
 
 export function getSyncSecret() {
-  return process.env.GATEWAY_SECRET || DEFAULT_GATEWAY_SECRET;
+  return process.env.GATEWAY_SECRET || DEV_GATEWAY_SECRET;
 }
 
 export function verifySyncToken(provided) {

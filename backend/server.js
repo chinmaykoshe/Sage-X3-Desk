@@ -9,6 +9,7 @@ import connectDB from '../db/connection.js';
 import { attachDbGateway } from '../db/gateway.js';
 import { handleAiGatewayRequest } from '../ai/gateway.js';
 import app, { corsOptions } from './app.js';
+import { getJwtSecret } from './middleware/auth.js';
 import { startEmailBackgroundScheduler } from './services/email/emailScheduler.js';
 import {
   exportSyncSnapshot,
@@ -186,8 +187,7 @@ async function startServer() {
     const token = socket.handshake.auth?.token;
     if (!token) return next();
     try {
-      const secret = process.env.JWT_SECRET || 'sage_x3_desk_dev_secret_change_in_production_2026';
-      const decoded = jwt.verify(token, secret);
+      const decoded = jwt.verify(token, getJwtSecret());
       socket.userId = decoded.id;
     } catch {
       // Allow anonymous socket connect without joining user room

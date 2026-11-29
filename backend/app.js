@@ -15,6 +15,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 // CORS must be first — before Helmet — so OPTIONS preflights pass cleanly (supports hosted Vercel frontend + local dev)
 const allowedOrigins = process.env.CLIENT_URL
@@ -26,9 +27,8 @@ export const corsOptions = {
     if (
       !origin ||
       allowedOrigins.includes(origin) ||
-      /\.vercel\.app$/.test(origin) ||
-      origin.includes('localhost') ||
-      origin.includes('127.0.0.1')
+      /^https:\/\/sage-x3-desk(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin) ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
     ) {
       return callback(null, true);
     }
@@ -64,6 +64,22 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
+// Strict rate limiters on sensitive auth endpoints to block brute-force and enumeration attacks
+const authBruteForceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many authentication attempts. Please try again later.',
+  },
+});
+app.use('/api/auth/login', authBruteForceLimiter);
+app.use('/api/auth/forgot-password', authBruteForceLimiter);
+app.use('/api/auth/verify-email', authBruteForceLimiter);
+app.use('/api/auth/register', authBruteForceLimiter);
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -73,7 +89,7 @@ const authLimiter = rateLimit({
 app.use('/api/auth', authLimiter);
 
 app.get('/', (req, res) => {
-  res.json({ success: true, service: 'Sage X3 Desk API', status: 'running' });
+  res.json({ success: true, status: 'ok' });
 });
 app.use('/uploads', express.static(uploadRoot));
 
@@ -86,12 +102,11 @@ app.use('/api', async (req, res, next) => {
   try {
     await connectDB();
     return next();
-  } catch (err) {
+  } catch {
     return res.status(503).json({
       success: false,
       code: 'ALL_SERVERS_DOWN',
       message: 'All database servers are currently down. Please try again later.',
-      error: err.message,
     });
   }
 });

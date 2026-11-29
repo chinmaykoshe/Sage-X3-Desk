@@ -1,9 +1,10 @@
 import crypto from 'crypto';
+import { getJwtSecret } from '../middleware/auth.js';
 
 const ALGO = 'aes-256-gcm';
 
 function getEncryptionKey() {
-  const raw = process.env.EMAIL_ENCRYPTION_KEY || process.env.JWT_SECRET || 'sage_x3_desk_dev_secret_change_in_production_2026';
+  const raw = process.env.EMAIL_ENCRYPTION_KEY || getJwtSecret();
   return crypto.createHash('sha256').update(String(raw)).digest();
 }
 

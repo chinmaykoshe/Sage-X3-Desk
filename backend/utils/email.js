@@ -111,7 +111,14 @@ async function relayEmailViaPeers(payload) {
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter((u) => u && !u.toLowerCase().includes(host));
 
-  const tokens = [...new Set([process.env.GATEWAY_SECRET, 'sage_x3_desk_gateway_secret_2026'].filter(Boolean))];
+  const tokens = [
+    ...new Set(
+      [
+        process.env.GATEWAY_SECRET,
+        process.env.NODE_ENV === 'production' ? null : 'sage_x3_desk_gateway_secret_2026',
+      ].filter(Boolean)
+    ),
+  ];
   for (const peerUrl of peers) {
     for (const token of tokens) {
       try {

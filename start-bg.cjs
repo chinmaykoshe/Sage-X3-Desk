@@ -109,11 +109,14 @@ function ensureBackendEnv() {
   const envPath = path.join(rootDir, 'backend', '.env');
   if (fs.existsSync(envPath)) return;
   console.log('  ⏳ Creating default backend/.env...');
+  const crypto = require('crypto');
+  const jwtSecret = crypto.randomBytes(32).toString('hex');
+  const gatewaySecret = crypto.randomBytes(24).toString('hex');
   const defaultEnv = [
     'PORT=5001',
     'NODE_ENV=development',
     'MONGO_URI=mongodb://127.0.0.1:27017/sage_x3_desk',
-    'JWT_SECRET=sage_x3_desk_dev_secret_change_in_production_2026',
+    `JWT_SECRET=${jwtSecret}`,
     'JWT_EXPIRES_IN=7d',
     'CLIENT_URL=https://sage-x3-desk.vercel.app,http://localhost:5174,http://localhost:5173',
     'SMTP_HOST=',
@@ -125,7 +128,7 @@ function ensureBackendEnv() {
     'OLLAMA_BASE_URL=http://localhost:11434',
     'OLLAMA_MODEL=qwen2.5-coder:1.5b',
     'OLLAMA_TIMEOUT_MS=180000',
-    'GATEWAY_SECRET=sage_x3_desk_gateway_secret_2026',
+    `GATEWAY_SECRET=${gatewaySecret}`,
     '',
   ].join('\n');
   fs.writeFileSync(envPath, defaultEnv, 'utf8');

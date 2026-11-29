@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import User from '../../db/models/User.js';
 import AppError from '../utils/AppError.js';
@@ -6,8 +7,19 @@ import { ROLES } from '../config/constants.js';
 import { getEffectivePermissions, userHasAction, userHasScreen } from '../services/rbacService.js';
 import { recordAudit } from '../services/auditService.js';
 
-const getJwtSecret = () =>
-  process.env.JWT_SECRET || 'sage_x3_desk_dev_secret_change_in_production_2026';
+let _ephemeralJwtSecret;
+export const getJwtSecret = () => {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (!_ephemeralJwtSecret) {
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('[SECURITY] JWT_SECRET env var not set; using ephemeral runtime secret.');
+      _ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
+    } else {
+      _ephemeralJwtSecret = 'sage_x3_desk_dev_secret_change_in_production_2026';
+    }
+  }
+  return _ephemeralJwtSecret;
+};
 
 export const protect = asyncHandler(async (req, res, next) => {
   let token;

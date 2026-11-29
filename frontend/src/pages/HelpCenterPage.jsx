@@ -53,9 +53,7 @@ const STATUS_BADGE = {
 function resolveUploadUrl(url = '') {
   if (!url) return '';
   if (/^https?:\/\//i.test(url)) return url;
-  const apiBase = import.meta.env.VITE_API_URL || '';
-  const origin = apiBase.replace(/\/api\/?$/, '');
-  return `${origin}${url}`;
+  return url.startsWith('/') ? url : `/${url}`;
 }
 
 export default function HelpCenterPage() {
