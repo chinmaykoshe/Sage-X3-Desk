@@ -97,6 +97,14 @@ export function getNodeStatuses() {
   return { ...nodeStatusMap };
 }
 
+export function getMaskedNodeStatuses() {
+  return SERVER_ENDPOINTS.map((ep, idx) => ({
+    key: `node-${idx + 1}`,
+    label: idx === 0 ? 'Primary Server' : `Failover Server ${idx}`,
+    status: nodeStatusMap[ep] || 'offline',
+  }));
+}
+
 export function onServerOutageChange(listener) {
   outageListeners.add(listener);
   listener(isOutageActive);

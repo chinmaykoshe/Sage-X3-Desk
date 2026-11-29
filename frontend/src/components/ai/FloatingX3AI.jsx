@@ -230,7 +230,7 @@ export default function FloatingX3AI() {
         >
           <Sparkles className="h-5 w-5" />
           <span
-            title={status.available && status.modelReady ? 'Ollama Online' : 'Ollama Offline'}
+            title={status.available && status.modelReady ? 'X3 AI Online' : 'X3 AI Offline'}
             className={`absolute top-0 right-0 h-3 w-3 rounded-full border-2 border-white dark:border-[#1C1C1E] ${
               status.available && status.modelReady ? 'bg-[#34C759]' : 'bg-[#FF3B30]'
             }`}
