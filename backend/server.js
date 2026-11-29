@@ -11,6 +11,11 @@ import { handleAiGatewayRequest } from '../ai/gateway.js';
 import app, { corsOptions } from './app.js';
 import { startEmailBackgroundScheduler } from './services/email/emailScheduler.js';
 import {
+  exportSyncSnapshot,
+  verifySyncToken,
+  startPeerSyncLoop,
+} from './services/peerSyncService.js';
+import {
   setSocketIO,
   registerUserSocket,
   unregisterUserSocket,
@@ -89,6 +94,23 @@ async function startServer() {
       handleRealtimeEmitGateway(req, res);
       return;
     }
+    if ((req.url || '').split('?')[0] === '/_gateway/sync/snapshot' && req.method === 'GET') {
+      if (!verifySyncToken(req.headers['x-gateway-token'])) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unauthorized sync token' }));
+        return;
+      }
+      exportSyncSnapshot()
+        .then((data) => {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, ...data }));
+        })
+        .catch((err) => {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: err.message }));
+        });
+      return;
+    }
     app(req, res);
   });
   const io = new SocketIOServer(server, {
@@ -134,6 +156,7 @@ async function startServer() {
   server.listen(PORT, () => {
     console.log(`Sage X3 Desk server + Local Gateways listening on http://localhost:${PORT}`);
     startEmailBackgroundScheduler();
+    startPeerSyncLoop();
   });
 }
 

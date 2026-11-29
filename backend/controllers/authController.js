@@ -195,7 +195,7 @@ export const register = asyncHandler(async (req, res) => {
         text: `Your Sage X3 Desk verification code is: ${code}. It expires in 15 minutes.`,
       });
       if (!mailRes.sent) {
-        throw new AppError(`Could not send verification email (${mailRes.reason || 'SMTP error'}). Please check Mailer settings.`, 503);
+        throw new AppError(`Could not send verification email (${mailRes.reason || 'SMTP not configured'}). Please check Mailer settings.`, 422);
       }
       return sendSuccess(
         res,
@@ -256,7 +256,7 @@ export const register = asyncHandler(async (req, res) => {
       // Roll back Pending user & verification so they aren't stuck in unverified state
       await SignupVerification.deleteOne({ email: normalizedEmail });
       await User.deleteOne({ _id: user._id });
-      throw new AppError(`Registration email failed (${mailRes.reason || 'SMTP error'}). Please check Mailer settings.`, 503);
+      throw new AppError(`Registration email failed (${mailRes.reason || 'SMTP not configured'}). Please check Mailer settings.`, 422);
     }
     return sendSuccess(
       res,
@@ -462,7 +462,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
       await user.save();
       throw new AppError(
         `Unable to deliver temporary password email (${emailResult.reason || 'SMTP not configured'}). Please contact an administrator or configure Mailer settings.`,
-        503
+        422
       );
     }
 

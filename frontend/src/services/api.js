@@ -235,11 +235,10 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const code = error.response?.data?.code;
 
+    const hasAppErrorMessage = Boolean(error.response?.data?.message) && code !== 'ALL_SERVERS_DOWN';
     const isNetworkOrDowntime =
       !error.response ||
-      status === 502 ||
-      status === 503 ||
-      status === 504 ||
+      (!hasAppErrorMessage && (status === 502 || status === 503 || status === 504)) ||
       code === 'ALL_SERVERS_DOWN' ||
       error.code === 'ECONNABORTED' ||
       error.message?.includes('Network Error');

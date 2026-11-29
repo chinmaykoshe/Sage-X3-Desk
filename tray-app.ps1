@@ -264,7 +264,9 @@ function Refresh-StatusAndLogs {
         if (Test-Path $targetLog) {
             try {
                 $lines = Get-Content $targetLog -Tail 180 -ErrorAction SilentlyContinue
-                $text = ($lines -join "`r`n")
+                $rawText = ($lines -join "`r`n")
+                # Strip ANSI color escape codes (e.g. from morgan dev logs) for clean display
+                $text = [System.Text.RegularExpressions.Regex]::Replace($rawText, "\x1B\[[0-9;]*[A-Za-z]", "")
                 if ($text -ne $script:LastLogSnapshot) {
                     $script:LastLogSnapshot = $text
                     $logBox.Text = $text
