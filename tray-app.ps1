@@ -1,4 +1,4 @@
-# Sage X3 Desk — Windows System Tray & Server Control Panel
+﻿# Sage X3 Desk — Windows System Tray & Server Control Panel
 # Runs silently in the Windows notification area (system tray) with zero CMD popups.
 # Left-click or right-click the X3 tray icon to Start/Stop/Restart the server and view live CMD logs.
 
@@ -265,8 +265,9 @@ function Refresh-StatusAndLogs {
             try {
                 $lines = Get-Content $targetLog -Tail 180 -ErrorAction SilentlyContinue
                 $rawText = ($lines -join "`r`n")
-                # Strip ANSI color escape codes (e.g. from morgan dev logs) for clean display
-                $text = [System.Text.RegularExpressions.Regex]::Replace($rawText, "\x1B\[[0-9;]*[A-Za-z]", "")
+                # Strip ANSI color escape codes (ESC[...m from morgan dev logs) for clean display in PowerShell 5.1
+                $esc = [char]27
+                $text = [System.Text.RegularExpressions.Regex]::Replace($rawText, "$esc\[[0-9;]*[A-Za-z]", "")
                 if ($text -ne $script:LastLogSnapshot) {
                     $script:LastLogSnapshot = $text
                     $logBox.Text = $text

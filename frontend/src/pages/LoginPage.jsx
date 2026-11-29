@@ -41,6 +41,9 @@ export default function LoginPage() {
     if (prefilledEmail) {
       setMode('login');
       setValue('email', prefilledEmail);
+      // Re-apply briefly after mount in case browser password manager autofill overwrites the ?email= param
+      const t = setTimeout(() => setValue('email', prefilledEmail), 120);
+      return () => clearTimeout(t);
     }
   }, [prefilledEmail, setValue]);
 
