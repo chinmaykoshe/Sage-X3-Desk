@@ -1,4 +1,4 @@
-﻿# Sage X3 Desk — Windows System Tray & Server Control Panel
+# Sage X3 Desk — Windows System Tray & Server Control Panel
 # Runs silently in the Windows notification area (system tray) with zero CMD popups.
 # Left-click or right-click the X3 tray icon to Start/Stop/Restart the server and view live CMD logs.
 
