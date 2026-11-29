@@ -85,13 +85,17 @@ export default class MicrosoftOutlookProvider extends BaseEmailProvider {
     };
   }
 
-  async fetchMessages({ since = null, maxResults = 20 } = {}) {
+  async fetchMessages({ since = null } = {}) {
     const mailbox = encodeURIComponent(this.integration.mailboxAddress);
     const filter = since ? `&$filter=receivedDateTime ge ${new Date(since).toISOString()}` : '';
-    const data = await this.graphRequest(
-      `/users/${mailbox}/mailFolders/inbox/messages?$top=${maxResults}&$orderby=receivedDateTime desc&$select=id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,body,bodyPreview,hasAttachments,internetMessageHeaders,isDraft${filter}`
-    );
-    const list = Array.isArray(data?.value) ? data.value : [];
+    let path = `/users/${mailbox}/mailFolders/inbox/messages?$top=100&$orderby=receivedDateTime desc&$select=id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,body,bodyPreview,hasAttachments,internetMessageHeaders,isDraft${filter}`;
+    const list = [];
+    while (path) {
+      const data = await this.graphRequest(path);
+      list.push(...(Array.isArray(data?.value) ? data.value : []));
+      const next = data?.['@odata.nextLink'];
+      path = next ? next.replace(`${GRAPH_BASE}/`, '/') : '';
+    }
     const normalized = [];
     for (const msg of list) {
       if (msg.isDraft) continue;
@@ -173,9 +177,10 @@ export default class MicrosoftOutlookProvider extends BaseEmailProvider {
   }
 
   async syncMissedMessages() {
+    // Import the full inbox once; subsequent syncs use a small overlap for safety.
     const since = this.integration.lastSyncedAt
       ? new Date(this.integration.lastSyncedAt.getTime() - 5 * 60 * 1000)
-      : new Date(Date.now() - 24 * 3600 * 1000);
+      : null;
     return this.fetchMessages({ since, maxResults: 30 });
   }
 

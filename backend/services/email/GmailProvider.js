@@ -154,9 +154,16 @@ export default class GmailProvider extends BaseEmailProvider {
     };
   }
 
-  async fetchMessages({ maxResults = 20, q = 'in:inbox' } = {}) {
-    const listData = await this.gmailRequest(`/messages?maxResults=${maxResults}&q=${encodeURIComponent(q)}`);
-    const items = Array.isArray(listData?.messages) ? listData.messages : [];
+  async fetchMessages({ maxResults = 100, q = 'in:inbox' } = {}) {
+    const items = [];
+    let pageToken = '';
+    do {
+      const params = new URLSearchParams({ maxResults: String(Math.min(maxResults, 500)), q });
+      if (pageToken) params.set('pageToken', pageToken);
+      const listData = await this.gmailRequest(`/messages?${params.toString()}`);
+      items.push(...(Array.isArray(listData?.messages) ? listData.messages : []));
+      pageToken = listData.nextPageToken || '';
+    } while (pageToken);
     const normalized = [];
     for (const item of items) {
       normalized.push(await this.getMessageDetails(item.id));
@@ -228,8 +235,10 @@ export default class GmailProvider extends BaseEmailProvider {
 
   async syncMissedMessages() {
     const startHistoryId = this.integration.lastHistoryId;
-    if (!startHistoryId) {
-      const msgs = await this.fetchMessages({ maxResults: 20 });
+    // testConnection may set lastHistoryId before the first sync. Use lastSyncedAt
+    // to distinguish an initialized cursor from a mailbox we have actually imported.
+    if (!this.integration.lastSyncedAt || !startHistoryId) {
+      const msgs = await this.fetchMessages();
       const profile = await this.gmailRequest('/profile').catch(() => null);
       if (profile?.historyId) {
         this.integration.lastHistoryId = String(profile.historyId);
