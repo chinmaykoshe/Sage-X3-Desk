@@ -14,7 +14,11 @@ const rootDir = __dirname;
 function findTailscaleExe() {
   const isWin = process.platform === 'win32';
   if (isWin) {
-    const defaultWinPath = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe');
+    const tsDir = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale');
+    if (fs.existsSync(tsDir) && !(process.env.PATH || '').includes(tsDir)) {
+      process.env.PATH = `${tsDir};${process.env.PATH || ''}`;
+    }
+    const defaultWinPath = path.join(tsDir, 'tailscale.exe');
     if (fs.existsSync(defaultWinPath)) return defaultWinPath;
   }
   try {

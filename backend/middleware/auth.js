@@ -6,6 +6,9 @@ import { ROLES } from '../config/constants.js';
 import { getEffectivePermissions, userHasAction, userHasScreen } from '../services/rbacService.js';
 import { recordAudit } from '../services/auditService.js';
 
+const getJwtSecret = () =>
+  process.env.JWT_SECRET || 'sage_x3_desk_dev_secret_change_in_production_2026';
+
 export const protect = asyncHandler(async (req, res, next) => {
   let token;
   if (req.headers.authorization?.startsWith('Bearer ')) {
@@ -20,7 +23,7 @@ export const protect = asyncHandler(async (req, res, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(token, getJwtSecret());
   } catch {
     throw new AppError('Invalid or expired session token.', 401);
   }
@@ -108,6 +111,6 @@ export const authorizePermission = (permissionKey, fallbackRoles = [ROLES.ADMIN,
 };
 
 export const signToken = (userId) =>
-  jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+  jwt.sign({ id: userId }, getJwtSecret(), {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });

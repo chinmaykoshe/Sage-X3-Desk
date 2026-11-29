@@ -58,8 +58,27 @@ async function handleRealtimeEmitGateway(req, res) {
   }
 }
 
+async function connectWithRetry() {
+  try {
+    await connectDB();
+    return true;
+  } catch (err) {
+    console.warn(`MongoDB initial connect failed (${err.message}). Retrying every 5s in background...`);
+    const timer = setInterval(async () => {
+      try {
+        await connectDB();
+        clearInterval(timer);
+      } catch {
+        // keep retrying silently until local MongoDB comes up
+      }
+    }, 5000);
+    timer.unref();
+    return false;
+  }
+}
+
 async function startServer() {
-  await connectDB();
+  await connectWithRetry();
 
   const server = http.createServer((req, res) => {
     if ((req.url || '').startsWith('/_gateway/ai')) {
@@ -88,7 +107,8 @@ async function startServer() {
     const token = socket.handshake.auth?.token;
     if (!token) return next();
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const secret = process.env.JWT_SECRET || 'sage_x3_desk_dev_secret_change_in_production_2026';
+      const decoded = jwt.verify(token, secret);
       socket.userId = decoded.id;
     } catch {
       // Allow anonymous socket connect without joining user room
