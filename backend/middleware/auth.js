@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import User from '../../db/models/User.js';
 import AppError from '../utils/AppError.js';
@@ -7,18 +6,14 @@ import { ROLES } from '../config/constants.js';
 import { getEffectivePermissions, userHasAction, userHasScreen } from '../services/rbacService.js';
 import { recordAudit } from '../services/auditService.js';
 
-let _ephemeralJwtSecret;
 export const getJwtSecret = () => {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-  if (!_ephemeralJwtSecret) {
-    if (process.env.NODE_ENV === 'production') {
-      console.warn('[SECURITY] JWT_SECRET env var not set; using ephemeral runtime secret.');
-      _ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
-    } else {
-      _ephemeralJwtSecret = 'sage_x3_desk_dev_secret_change_in_production_2026';
-    }
+  // Vercel may run separate or newly-cold serverless instances. An in-memory
+  // fallback changes between instances and makes valid sessions randomly fail.
+  if (process.env.NODE_ENV === 'production') {
+    throw new AppError('Authentication is not configured. Set a persistent JWT_SECRET for this deployment.', 503);
   }
-  return _ephemeralJwtSecret;
+  return 'sage_x3_desk_dev_secret_change_in_production_2026';
 };
 
 export const protect = asyncHandler(async (req, res, next) => {
@@ -34,8 +29,9 @@ export const protect = asyncHandler(async (req, res, next) => {
   }
 
   let decoded;
+  const secret = getJwtSecret();
   try {
-    decoded = jwt.verify(token, getJwtSecret());
+    decoded = jwt.verify(token, secret);
   } catch {
     throw new AppError('Invalid or expired session token.', 401);
   }

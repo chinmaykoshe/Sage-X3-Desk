@@ -18,6 +18,9 @@ Centralized Sage X3 Team Operations, Ticketing & Deployment Platform with a deco
 
 ## Quick Start (Windows)
 
+### Production Authentication Secret
+Set `JWT_SECRET` in the backend environment and in the Vercel project serving the API. Use the same long, random value in every deployment environment (Production, Preview, and Development). Production now refuses to issue or accept sessions without this persistent secret; an in-memory fallback would invalidate sessions across serverless instances.
+
 ### 1. First-Time Machine Setup
 Run once on a new machine:
 ```cmd
