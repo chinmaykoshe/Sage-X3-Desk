@@ -1,11 +1,11 @@
-# Sage X3 Desk — Windows System Tray & Server Control Panel
+﻿# Sage X3 Desk - Windows System Tray & Server Control Panel
 # Runs silently in the Windows notification area (system tray) with zero CMD popups.
 # Left-click or right-click the X3 tray icon to Start/Stop/Restart the server and view live CMD logs.
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-# ── Single-instance Mutex so multiple start.bat runs don't duplicate tray icons ──
+# â”€â”€ Single-instance Mutex so multiple start.bat runs don't duplicate tray icons â”€â”€
 $createdNew = $false
 $mutex = New-Object System.Threading.Mutex($true, "SageX3DeskTrayAppMutex", [ref]$createdNew)
 if (-not $createdNew) {
@@ -18,7 +18,7 @@ if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Fo
 
 $StartupShortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Sage X3 Desk.lnk"
 
-# ── Helper: Generate branded "X3" System Tray Icon dynamically ──
+# â”€â”€ Helper: Generate branded "X3" System Tray Icon dynamically â”€â”€
 function New-X3TrayIcon {
     param([bool]$Online = $true)
     $bmp = New-Object System.Drawing.Bitmap(32, 32)
@@ -72,26 +72,39 @@ function Test-LocalPort {
 
 function Run-HiddenNodeScript {
     param([string]$ScriptName)
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "cmd.exe"
-    $psi.Arguments = "/c cd /d `"$RootDir`" && node `"$RootDir\$ScriptName`" >> `"$LogsDir\startup.log`" 2>&1"
-    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-    $psi.CreateNoWindow = $true
-    $psi.UseShellExecute = $false
-    [System.Diagnostics.Process]::Start($psi) | Out-Null
+    $node = Get-Command "node.exe" -ErrorAction SilentlyContinue
+    if (-not $node) { $node = Get-Command "node" -ErrorAction SilentlyContinue }
+    if (-not $node) {
+        Add-Content -Path (Join-Path $LogsDir "startup.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Node.js was not found in PATH."
+        return
+    }
+    $scriptPath = Join-Path $RootDir $ScriptName
+    $outputPath = Join-Path $LogsDir "startup-run.log"
+    $errorPath = Join-Path $LogsDir "startup-error.log"
+    try {
+        Start-Process -FilePath $node.Source -ArgumentList ('"' + $scriptPath + '"') `
+            -WorkingDirectory $RootDir -WindowStyle Hidden `
+            -RedirectStandardOutput $outputPath -RedirectStandardError $errorPath | Out-Null
+    } catch {
+        Add-Content -Path (Join-Path $LogsDir "startup.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Could not start ${ScriptName}: $($_.Exception.Message)"
+    }
 }
 
 function Stop-ServerProcesses {
-    param([switch]$Complete)
-    $flag = if ($Complete) { "--complete" } else { "" }
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "cmd.exe"
-    $psi.Arguments = "/c cd /d `"$RootDir`" && node `"$RootDir\kill-ports.cjs`" $flag >> `"$LogsDir\startup.log`" 2>&1"
-    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-    $psi.CreateNoWindow = $true
-    $psi.UseShellExecute = $false
-    $p = [System.Diagnostics.Process]::Start($psi)
-    $p.WaitForExit(8000) | Out-Null
+    $node = Get-Command "node.exe" -ErrorAction SilentlyContinue
+    if (-not $node) { $node = Get-Command "node" -ErrorAction SilentlyContinue }
+    if (-not $node) { return }
+    $scriptPath = Join-Path $RootDir "stop-managed.cjs"
+    $outputPath = Join-Path $LogsDir "stop-run.log"
+    $errorPath = Join-Path $LogsDir "stop-error.log"
+    try {
+        $p = Start-Process -FilePath $node.Source -ArgumentList ('"' + $scriptPath + '"') `
+            -WorkingDirectory $RootDir -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $outputPath -RedirectStandardError $errorPath
+        $p.WaitForExit(12000) | Out-Null
+    } catch {
+        Add-Content -Path (Join-Path $LogsDir "startup.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Could not stop owned services: $($_.Exception.Message)"
+    }
 }
 
 function Start-ServerProcesses {
@@ -109,7 +122,7 @@ function Restart-ServerProcesses {
     }
     Add-Content -Path (Join-Path $LogsDir "startup.log") -Value "`r`n=== CLEAN COMPLETE RESTART ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) ===" -ErrorAction SilentlyContinue
     Add-Content -Path (Join-Path $LogsDir "backend.log") -Value "`r`n=== CLEAN COMPLETE RESTART ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) ===" -ErrorAction SilentlyContinue
-    Stop-ServerProcesses -Complete
+    Stop-ServerProcesses
     Start-ServerProcesses
     # Wait briefly for port 5001 to come back up so UI reflects ONLINE immediately
     for ($i = 0; $i -lt 12; $i++) {
@@ -123,9 +136,9 @@ function Restart-ServerProcesses {
 $iconOnline = New-X3TrayIcon -Online $true
 $iconOffline = New-X3TrayIcon -Online $false
 
-# ── Build Modern Dark Control Panel Form ──
+# â”€â”€ Build Modern Dark Control Panel Form â”€â”€
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Sage X3 Desk — Server Control & Live Logs"
+$form.Text = "Sage X3 Desk - Server Control & Live Logs"
 $form.Size = New-Object System.Drawing.Size(780, 560)
 $form.MinimumSize = New-Object System.Drawing.Size(640, 440)
 $form.StartPosition = "CenterScreen"
@@ -143,7 +156,7 @@ $headerPanel.Padding = New-Object System.Windows.Forms.Padding(16, 10, 16, 10)
 $form.Controls.Add($headerPanel)
 
 $titleLbl = New-Object System.Windows.Forms.Label
-$titleLbl.Text = "X3  Sage X3 Desk — Server Control Panel"
+$titleLbl.Text = "X3  Sage X3 Desk - Server Control Panel"
 $titleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
 $titleLbl.ForeColor = [System.Drawing.Color]::FromArgb(255, 198, 243, 107)
 $titleLbl.AutoSize = $true
@@ -210,7 +223,7 @@ $chkAutostart.Checked = Test-Path $StartupShortcutPath
 $footerPanel.Controls.Add($chkAutostart)
 
 $hintLbl = New-Object System.Windows.Forms.Label
-$hintLbl.Text = "Closing this window keeps the server running in the System Tray."
+$hintLbl.Text = "Closing this window stops the Sage X3 Desk services."
 $hintLbl.AutoSize = $true
 $hintLbl.Location = New-Object System.Drawing.Point(370, 10)
 $hintLbl.ForeColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
@@ -230,7 +243,7 @@ $logBox.BorderStyle = "None"
 $form.Controls.Add($logBox)
 $logBox.BringToFront()
 
-# ── System Tray Icon & Context Menu ──
+# â”€â”€ System Tray Icon & Context Menu â”€â”€
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $tray.Icon = $iconOnline
 $tray.Text = "Sage X3 Desk Server"
@@ -244,7 +257,7 @@ $miStart = $menu.Items.Add("Turn ON Server")
 $miStop = $menu.Items.Add("Turn OFF Server")
 $miRestart = $menu.Items.Add("Restart Server")
 $menu.Items.Add("-") | Out-Null
-$miExit = $menu.Items.Add("Exit Tray (Keep Server Running)")
+$miExit = $menu.Items.Add("Exit and Stop Sage X3 Desk")
 $tray.ContextMenuStrip = $menu
 
 function Show-ControlPanel {
@@ -261,7 +274,7 @@ function Refresh-StatusAndLogs {
     $aiUp = Test-LocalPort 11434
 
     $tray.Icon = if ($apiUp) { $iconOnline } else { $iconOffline }
-    $tray.Text = if ($apiUp) { "Sage X3 Desk — ONLINE (:5001)" } else { "Sage X3 Desk — OFFLINE" }
+    $tray.Text = if ($apiUp) { "Sage X3 Desk - ONLINE (:5001)" } else { "Sage X3 Desk - OFFLINE" }
 
     $apiTxt = if ($apiUp) { "API :5001 [ON]" } else { "API :5001 [OFF]" }
     $dbTxt = if ($dbUp) { "MongoDB :27017 [ON]" } else { "MongoDB :27017 [OFF]" }
@@ -306,7 +319,7 @@ function Set-LogTab {
     $script:LastLogSnapshot = ""
     foreach ($pair in @(
         @{ Btn = $btnLogBackend; Name = "backend.log" },
-        @{ Btn = $btnLogStartup; Name = "startup.log" },
+        @{ Btn = $btnLogStartup; Name = "startup-run.log" },
         @{ Btn = $btnLogAi; Name = "ai.log" }
     )) {
         if ($pair.Name -eq $FileName) {
@@ -320,7 +333,7 @@ function Set-LogTab {
     Refresh-StatusAndLogs
 }
 
-# ── Event Handlers ──
+# â”€â”€ Event Handlers â”€â”€
 $tray.Add_MouseClick({
     param($s, $e)
     if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
@@ -338,7 +351,7 @@ $btnStop.Add_Click({ Stop-ServerProcesses; Refresh-StatusAndLogs })
 $btnRestart.Add_Click({ Restart-ServerProcesses; Start-Sleep -Milliseconds 600; Refresh-StatusAndLogs })
 
 $btnLogBackend.Add_Click({ Set-LogTab "backend.log" })
-$btnLogStartup.Add_Click({ Set-LogTab "startup.log" })
+$btnLogStartup.Add_Click({ Set-LogTab "startup-run.log" })
 $btnLogAi.Add_Click({ Set-LogTab "ai.log" })
 $btnClearLog.Add_Click({
     $targetLog = Join-Path $LogsDir $script:ActiveLogFile
@@ -360,16 +373,20 @@ $chkAutostart.Add_CheckedChanged({
     }
 })
 
-# Minimize to tray instead of closing when user clicks X
+# Closing the control window exits the manager and stops only its owned processes.
 $form.Add_FormClosing({
     param($s, $e)
     if ($e.CloseReason -eq [System.Windows.Forms.CloseReason]::UserClosing) {
-        $e.Cancel = $true
-        $form.Hide()
+        Stop-ServerProcesses
+        $tray.Visible = $false
+        $tray.Dispose()
+        if ($timer) { $timer.Stop() }
+        [System.Windows.Forms.Application]::Exit()
     }
 })
 
 $miExit.Add_Click({
+    Stop-ServerProcesses
     $tray.Visible = $false
     $tray.Dispose()
     $timer.Stop()
@@ -383,4 +400,6 @@ $timer.Add_Tick({ Refresh-StatusAndLogs })
 $timer.Start()
 
 Refresh-StatusAndLogs
+Start-ServerProcesses
 [System.Windows.Forms.Application]::Run()
+

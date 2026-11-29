@@ -7,6 +7,18 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+function registerManagedProcess(name, pid) {
+  if (!pid) return;
+  const logsDir = path.join(__dirname, '..', 'logs');
+  const file = path.join(logsDir, 'managed-processes.json');
+  fs.mkdirSync(logsDir, { recursive: true });
+  let processes = [];
+  try { processes = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+  processes = processes.filter((entry) => entry.pid !== pid);
+  processes.push({ name, pid, startedAt: new Date().toISOString() });
+  fs.writeFileSync(file, JSON.stringify(processes, null, 2));
+}
+
 function loadEnvValue(key, fallback) {
   if (process.env[key]) return process.env[key];
   try {
@@ -83,6 +95,7 @@ async function main() {
         stdio: 'ignore',
         windowsHide: true,
       });
+      registerManagedProcess('Ollama started by Sage X3 Desk', child.pid);
       child.unref();
     } catch (err) {
       console.log(`  ⚠ Could not start Ollama automatically: ${err.message}`);

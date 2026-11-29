@@ -13,6 +13,42 @@ const path = require('path');
 const rootDir = __dirname;
 const logsDir = path.join(rootDir, 'logs');
 if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
+const managedProcessesFile = path.join(logsDir, 'managed-processes.json');
+
+function registerManagedProcess(name, pid) {
+  if (!pid) return;
+  let processes = [];
+  try { processes = JSON.parse(fs.readFileSync(managedProcessesFile, 'utf8')); } catch {}
+  processes = processes.filter((entry) => entry.pid !== pid);
+  processes.push({ name, pid, startedAt: new Date().toISOString() });
+  fs.writeFileSync(managedProcessesFile, JSON.stringify(processes, null, 2));
+}
+
+function registerManagedService(name) {
+  let processes = [];
+  try { processes = JSON.parse(fs.readFileSync(managedProcessesFile, 'utf8')); } catch {}
+  if (processes.some((entry) => entry.serviceName === name)) return;
+  processes.push({ name: `${name} Windows service`, serviceName: name, startedAt: new Date().toISOString() });
+  fs.writeFileSync(managedProcessesFile, JSON.stringify(processes, null, 2));
+}
+
+function adoptLegacyBackendIfOwned() {
+  if (process.platform !== 'win32') return false;
+  try {
+    const rows = execSync('netstat -ano -p tcp', { encoding: 'utf8', windowsHide: true }).split(/\r?\n/);
+    const listener = rows.find((line) => /:\s*5001\s+.*LISTENING/i.test(line));
+    const pid = listener?.trim().match(/(\d+)\s*$/)?.[1];
+    if (!pid) return false;
+    const startupLog = fs.readFileSync(path.join(logsDir, 'startup.log'), 'utf8');
+    const legacyLaunch = new RegExp(`Backend API \\+ Gateways \\(5001\\).*PID ${pid}\\)`);
+    if (!legacyLaunch.test(startupLog)) return false;
+    registerManagedProcess('Legacy Sage X3 Desk backend (5001)', Number(pid));
+    console.log(`Recognized legacy Sage X3 Desk backend PID ${pid}; it is now managed by this tray app`);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function isPortOpen(port, host = '127.0.0.1', timeoutMs = 800) {
   return new Promise((resolve) => {
@@ -51,6 +87,7 @@ function spawnBackground(name, command, args, cwd, logFile) {
     stdio: ['ignore', outFd, outFd],
   });
   child.unref();
+  registerManagedProcess(name, child.pid);
   console.log(`  ✓ ${name} running in background (PID ${child.pid}) -> logs/${logFile}`);
 }
 
@@ -177,7 +214,7 @@ async function ensureMongoDB() {
   }
 
   console.log('  ⏳ MongoDB not listening on 27017 — attempting startup...');
-  tryStartWindowsService('MongoDB');
+  if (tryStartWindowsService('MongoDB')) registerManagedService('MongoDB');
   if (await waitForPort(27017, 2500)) {
     console.log('  ✓ MongoDB Windows service started (port 27017)');
     return true;
@@ -227,8 +264,14 @@ async function main() {
     console.warn(`  ⚠ Tailscale setup skipped: ${err.message}`);
   }
 
-  // 4. Start Backend API + Gateways + Socket.IO (port 5001) immediately
-  spawnBackground('Backend API + Gateways (5001)', process.execPath, ['server.js'], path.join(rootDir, 'backend'), 'backend.log');
+  // Start the backend only when its port is free. Never kill an unrelated
+  // process just to make startup appear successful.
+  if (await isPortOpen(5001)) {
+    adoptLegacyBackendIfOwned();
+    console.log('  Backend already listening on port 5001; leaving it running');
+  } else {
+    spawnBackground('Backend API + Gateways (5001)', process.execPath, ['server.js'], path.join(rootDir, 'backend'), 'backend.log');
+  }
 
   // 5. Warm up Ollama AI asynchronously in background (never block backend startup for 30s)
   try {
@@ -240,10 +283,10 @@ async function main() {
     spawnBackground('X3 AI Warmup (11434)', process.execPath, [path.join(rootDir, 'ai', 'start-ai.cjs')], rootDir, 'ai.log');
   }
 
-  if (await waitForPort(5001, 8000)) {
+  if (await waitForPort(5001, 30000)) {
     console.log('  ✓ Backend verified listening on http://127.0.0.1:5001');
   } else {
-    console.warn('  ⚠ Port 5001 did not open within 8s — check logs/backend.log');
+    console.warn('  Port 5001 did not open within 30s; inspect logs/backend.log and logs/startup-error.log');
   }
 
   // 6. Optional: start local frontend if requested via argument
