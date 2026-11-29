@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, User, ShieldCheck, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, ShieldCheck, KeyRound, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api, { getApiError, setStoredToken } from '../services/api';
@@ -12,6 +12,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => localStorage.getItem('sagex3_remember') !== 'false');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState(null);
   // Email verification state (after register when mailer is active)
   const [verifyState, setVerifyState] = useState(null); // { email, code, resending, error }
   const { login, register: registerUser } = useAuth();
@@ -52,8 +53,16 @@ export default function LoginPage() {
     }
   }, [prefilledEmail, isFromReset, setValue]);
 
+  useEffect(() => {
+    const sub = watch(() => {
+      if (formError) setFormError(null);
+    });
+    return () => sub.unsubscribe();
+  }, [watch, formError]);
+
   const onSubmit = async (values) => {
     const cleanEmail = String(values.email || '').trim();
+    setFormError(null);
     setSubmitting(true);
     try {
       if (mode === 'login') {
@@ -82,10 +91,11 @@ export default function LoginPage() {
       }
     } catch (err) {
       const errMsg = getApiError(err, 'Authentication failed');
-      addToast(errMsg, 'error');
       // If server asks for email verification, automatically show OTP screen
       if (err.response?.status === 403 && /verify.*email/i.test(errMsg)) {
-        setVerifyState({ email: cleanEmail, code: '', resending: false, error: null });
+        setVerifyState({ email: cleanEmail, code: '', resending: false, error: errMsg });
+      } else {
+        setFormError(errMsg);
       }
     } finally {
       setSubmitting(false);
@@ -156,7 +166,7 @@ export default function LoginPage() {
           <div className="mb-5 flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
-              onClick={() => { if (!verifyState) { setMode('login'); clearErrors(); } }}
+              onClick={() => { if (!verifyState) { setMode('login'); setFormError(null); clearErrors(); } }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
@@ -167,7 +177,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => { if (!verifyState) { setMode('register'); clearErrors(); } }}
+              onClick={() => { if (!verifyState) { setMode('register'); setFormError(null); clearErrors(); } }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'register'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
@@ -177,6 +187,16 @@ export default function LoginPage() {
               Register Team Member
             </button>
           </div>
+
+          {!verifyState && formError && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+              <span>{formError}</span>
+            </div>
+          )}
 
           {/* Email Verification step (after register with mailer active) */}
           {verifyState ? (

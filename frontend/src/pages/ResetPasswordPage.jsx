@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Lock, Mail, KeyRound, CheckCircle2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, KeyRound, CheckCircle2, ArrowLeft, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import api, { getApiError, setStoredToken } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,7 @@ export default function ResetPasswordPage() {
   // Phase: 'request' | 'submitted' | 'reset' | 'done'
   const [phase, setPhase] = useState(token ? 'reset' : 'request');
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
 
   // Form fields
@@ -30,13 +31,14 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     const cleanEmail = email.trim();
     if (!cleanEmail) return;
+    setFormError(null);
     setLoading(true);
     try {
       await api.post('/auth/forgot-password', { email: cleanEmail }, { timeout: 25000 });
       setEmail(cleanEmail);
       setPhase('submitted');
     } catch (err) {
-      addToast(getApiError(err, 'Failed to send temporary password'), 'error');
+      setFormError(getApiError(err, 'Failed to send temporary password'));
     } finally {
       setLoading(false);
     }
@@ -44,12 +46,13 @@ export default function ResetPasswordPage() {
 
   const handleReset = async (e) => {
     e.preventDefault();
+    setFormError(null);
     if (newPassword !== confirmPassword) {
-      addToast('Passwords do not match', 'error');
+      setFormError('Passwords do not match');
       return;
     }
     if (code.length !== 4) {
-      addToast('Please enter the 4-digit code from your email', 'error');
+      setFormError('Please enter the 4-digit code from your email');
       return;
     }
     setLoading(true);
@@ -65,7 +68,7 @@ export default function ResetPasswordPage() {
         setTimeout(() => navigate('/login'), 1200);
       }
     } catch (err) {
-      addToast(getApiError(err, 'Reset failed'), 'error');
+      setFormError(getApiError(err, 'Reset failed'));
     } finally {
       setLoading(false);
     }
@@ -99,6 +102,16 @@ export default function ResetPasswordPage() {
                 </div>
               </div>
 
+              {formError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+                >
+                  <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Work Email</label>
                 <div className="relative">
@@ -107,7 +120,7 @@ export default function ResetPasswordPage() {
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); if (formError) setFormError(null); }}
                     placeholder="name@sagex3desk.com"
                     className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-800"
                   />
@@ -167,6 +180,16 @@ export default function ResetPasswordPage() {
                   <p className="text-xs text-slate-500 dark:text-slate-400">Enter the 4-digit code from your email and your new password</p>
                 </div>
               </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+                >
+                  <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">4-Digit Verification Code</label>

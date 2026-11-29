@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, Lock, Eye, EyeOff, AlertTriangle } from 'lucide-react';
+import { KeyRound, Lock, Eye, EyeOff, AlertTriangle, AlertCircle } from 'lucide-react';
 import api, { getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -13,6 +13,7 @@ export default function TempPasswordModal() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState(null);
   const notifiedRef = useRef(false);
 
   useEffect(() => {
@@ -36,12 +37,13 @@ export default function TempPasswordModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError(null);
     if (newPassword.length < 6) {
-      addToast('New password must be at least 6 characters', 'error');
+      setFormError('New password must be at least 6 characters');
       return;
     }
     if (newPassword !== confirmPassword) {
-      addToast('Passwords do not match', 'error');
+      setFormError('Passwords do not match');
       return;
     }
     setSaving(true);
@@ -57,7 +59,7 @@ export default function TempPasswordModal() {
       setConfirmPassword('');
       setOpen(false);
     } catch (err) {
-      addToast(getApiError(err, 'Failed to update password'), 'error');
+      setFormError(getApiError(err, 'Failed to update password'));
     } finally {
       setSaving(false);
     }
@@ -97,6 +99,16 @@ export default function TempPasswordModal() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {formError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+                >
+                  <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   New Password
@@ -108,7 +120,7 @@ export default function TempPasswordModal() {
                     required
                     minLength={6}
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => { setNewPassword(e.target.value); if (formError) setFormError(null); }}
                     placeholder="Minimum 6 characters"
                     className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-10 text-sm dark:border-slate-700 dark:bg-slate-800"
                     autoFocus
