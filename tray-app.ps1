@@ -82,14 +82,16 @@ function Run-HiddenNodeScript {
 }
 
 function Stop-ServerProcesses {
+    param([switch]$Complete)
+    $flag = if ($Complete) { "--complete" } else { "" }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "cmd.exe"
-    $psi.Arguments = "/c cd /d `"$RootDir`" && node `"$RootDir\kill-ports.cjs`" >> `"$LogsDir\startup.log`" 2>&1"
+    $psi.Arguments = "/c cd /d `"$RootDir`" && node `"$RootDir\kill-ports.cjs`" $flag >> `"$LogsDir\startup.log`" 2>&1"
     $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
     $psi.CreateNoWindow = $true
     $psi.UseShellExecute = $false
     $p = [System.Diagnostics.Process]::Start($psi)
-    $p.WaitForExit(5000) | Out-Null
+    $p.WaitForExit(8000) | Out-Null
 }
 
 function Start-ServerProcesses {
@@ -97,8 +99,25 @@ function Start-ServerProcesses {
 }
 
 function Restart-ServerProcesses {
-    Stop-ServerProcesses
+    if ($form.Visible) {
+        $statusLbl.Text = "Performing clean complete restart of all services..."
+        $statusLbl.ForeColor = [System.Drawing.Color]::FromArgb(255, 251, 191, 36)
+        $btnRestart.Enabled = $false
+        $btnStart.Enabled = $false
+        $btnStop.Enabled = $false
+        $form.Refresh()
+    }
+    Add-Content -Path (Join-Path $LogsDir "startup.log") -Value "`r`n=== CLEAN COMPLETE RESTART ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) ===" -ErrorAction SilentlyContinue
+    Add-Content -Path (Join-Path $LogsDir "backend.log") -Value "`r`n=== CLEAN COMPLETE RESTART ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) ===" -ErrorAction SilentlyContinue
+    Stop-ServerProcesses -Complete
     Start-ServerProcesses
+    # Wait briefly for port 5001 to come back up so UI reflects ONLINE immediately
+    for ($i = 0; $i -lt 12; $i++) {
+        Start-Sleep -Milliseconds 350
+        if (Test-LocalPort 5001) { break }
+    }
+    if ($form.Visible) { $btnRestart.Enabled = $true }
+    Refresh-StatusAndLogs
 }
 
 $iconOnline = New-X3TrayIcon -Online $true

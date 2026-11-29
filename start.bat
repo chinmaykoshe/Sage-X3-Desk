@@ -14,7 +14,7 @@ exit /b 0
 cd /d "%~dp0"
 if not exist "%~dp0logs" mkdir "%~dp0logs"
 (
-  node "%~dp0kill-ports.cjs"
+  node "%~dp0kill-ports.cjs" --complete
   node "%~dp0start-bg.cjs"
 ) >> "%~dp0logs\startup.log" 2>&1
 exit /b 0

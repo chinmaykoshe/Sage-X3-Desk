@@ -1,20 +1,19 @@
 /**
  * kill-ports.cjs
- * Kills any process listening on the ports used by Sage X3 Desk
- * before the server starts. Works on Windows (netstat) and Unix (lsof).
- * Run directly: node kill-ports.cjs
+ * Kills processes listening on Sage X3 Desk ports before startup/restart.
+ * Pass --complete to also stop Ollama AI (11434) for a full clean restart.
  */
 const { execSync } = require('child_process');
 
-const PORTS = [5000, 5001, 5174, 5175, 3000];
+const isComplete = process.argv.includes('--complete') || process.argv.includes('--all');
+const PORTS = isComplete ? [5000, 5001, 5174, 5175, 3000, 11434] : [5000, 5001, 5174, 5175, 3000];
 const isWin = process.platform === 'win32';
 
 function killPort(port) {
   try {
     if (isWin) {
-      // find PIDs listening on the port
       const out = execSync(
-        `netstat -ano | findstr ":${port} "`,
+        `netstat -ano | findstr ":${port} " | findstr "LISTENING"`,
         { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }
       );
       const pids = new Set();
@@ -24,12 +23,11 @@ function killPort(port) {
       }
       for (const pid of pids) {
         try {
-          execSync(`taskkill /PID ${pid} /F`, { stdio: 'ignore', windowsHide: true });
-          console.log(`  ✓ Killed PID ${pid} on port ${port}`);
+          execSync(`taskkill /PID ${pid} /F /T`, { stdio: 'ignore', windowsHide: true });
+          console.log(`  ✓ Stopped PID ${pid} on port ${port}`);
         } catch { /* already gone */ }
       }
     } else {
-      // macOS / Linux
       const out = execSync(
         `lsof -ti tcp:${port}`,
         { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }
@@ -37,20 +35,29 @@ function killPort(port) {
       for (const pid of out.split('\n').map(s => s.trim()).filter(Boolean)) {
         try {
           execSync(`kill -9 ${pid}`, { stdio: 'ignore' });
-          console.log(`  ✓ Killed PID ${pid} on port ${port}`);
+          console.log(`  ✓ Stopped PID ${pid} on port ${port}`);
         } catch { /* already gone */ }
       }
     }
   } catch {
-    // port was not in use — that's fine
+    // port not listening
   }
 }
 
-console.log('\n🔄  Clearing ports before startup...');
+console.log(`\n🔄  ${isComplete ? 'Clean complete stop of all services' : 'Clearing server ports'}...`);
 for (const port of PORTS) killPort(port);
 
-// give the OS 1 second to fully release the ports
-const start = Date.now();
-while (Date.now() - start < 1000) { /* spin */ }
+if (isComplete && isWin) {
+  for (const proc of ['ollama.exe', 'ollama app.exe']) {
+    try {
+      execSync(`taskkill /IM "${proc}" /F`, { stdio: 'ignore', windowsHide: true });
+      console.log(`  ✓ Stopped ${proc}`);
+    } catch { /* not running */ }
+  }
+}
 
-console.log('✅  Ports cleared. Starting server...\n');
+// Wait 1.2s for OS to release TCP sockets cleanly
+const start = Date.now();
+while (Date.now() - start < 1200) { /* spin */ }
+
+console.log('✅  All target services stopped cleanly.\n');
