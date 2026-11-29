@@ -12,9 +12,11 @@ import app, { corsOptions } from './app.js';
 import { startEmailBackgroundScheduler } from './services/email/emailScheduler.js';
 import {
   exportSyncSnapshot,
+  applySyncSnapshot,
   verifySyncToken,
   startPeerSyncLoop,
 } from './services/peerSyncService.js';
+import { invalidateMailerCache } from './utils/email.js';
 import {
   setSocketIO,
   registerUserSocket,
@@ -109,6 +111,34 @@ async function startServer() {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, message: err.message }));
         });
+      return;
+    }
+    if ((req.url || '').split('?')[0] === '/_gateway/sync/push' && req.method === 'POST') {
+      if (!verifySyncToken(req.headers['x-gateway-token'])) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unauthorized sync token' }));
+        return;
+      }
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          applySyncSnapshot(body.snapshot || {})
+            .then((merged) => {
+              if (merged > 0) invalidateMailerCache();
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: true, merged }));
+            })
+            .catch((err) => {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: false, message: err.message }));
+            });
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: err.message }));
+        }
+      });
       return;
     }
     app(req, res);

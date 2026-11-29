@@ -128,24 +128,48 @@ export async function syncWithPeersOnce() {
 
   _syncRunning = true;
   try {
-    const secret = getSyncSecret();
+    const tokens = [...new Set([getSyncSecret(), DEFAULT_GATEWAY_SECRET].filter(Boolean))];
+    let localSnapshot = null;
+
     for (const peerUrl of peers) {
-      try {
-        const res = await fetch(`${peerUrl}/_gateway/sync/snapshot`, {
-          headers: { 'x-gateway-token': secret },
-          signal: AbortSignal.timeout(5000),
-        });
-        if (!res.ok) continue;
-        const payload = await res.json();
-        if (payload?.success && payload?.snapshot) {
-          const merged = await applySyncSnapshot(payload.snapshot);
-          if (merged > 0) {
-            invalidateMailerCache();
-            console.log(`[peer-sync] Synced ${merged} updated record(s) from ${peerUrl}`);
+      for (const token of tokens) {
+        try {
+          // 1. Pull newer records from peer
+          const res = await fetch(`${peerUrl}/_gateway/sync/snapshot`, {
+            headers: { 'x-gateway-token': token },
+            signal: AbortSignal.timeout(5000),
+          });
+          if (res.status === 401) continue; // try next token
+          if (res.ok) {
+            const payload = await res.json();
+            if (payload?.success && payload?.snapshot) {
+              const merged = await applySyncSnapshot(payload.snapshot);
+              if (merged > 0) {
+                invalidateMailerCache();
+                console.log(`[peer-sync] Pulled ${merged} record(s) from ${peerUrl}`);
+              }
+            }
           }
+
+          // 2. Push local records (e.g. ChinmaysLOQ's users & SMTP Settings) to peer
+          if (!localSnapshot) localSnapshot = await exportSyncSnapshot();
+          const pushRes = await fetch(`${peerUrl}/_gateway/sync/push`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-gateway-token': token },
+            body: JSON.stringify({ snapshot: localSnapshot.snapshot }),
+            signal: AbortSignal.timeout(6000),
+          });
+          if (pushRes.ok) {
+            const pushData = await pushRes.json().catch(() => ({}));
+            if (pushData?.merged > 0) {
+              console.log(`[peer-sync] Pushed ${pushData.merged} record(s) to ${peerUrl}`);
+            }
+          }
+          break; // auth succeeded with this token, move to next peer
+        } catch {
+          // Peer offline — skip
+          break;
         }
-      } catch {
-        // Peer offline — silently skip
       }
     }
   } finally {
@@ -155,7 +179,7 @@ export async function syncWithPeersOnce() {
 
 export function startPeerSyncLoop() {
   if (process.env.VERCEL) return;
-  // Initial sync 4s after boot, then every 60s
-  setTimeout(() => { syncWithPeersOnce().catch(() => {}); }, 4000).unref();
-  setInterval(() => { syncWithPeersOnce().catch(() => {}); }, 60000).unref();
+  // Initial sync 3s after boot, then every 30s
+  setTimeout(() => { syncWithPeersOnce().catch(() => {}); }, 3000).unref();
+  setInterval(() => { syncWithPeersOnce().catch(() => {}); }, 30000).unref();
 }
