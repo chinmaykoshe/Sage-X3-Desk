@@ -37,6 +37,7 @@ import AdminMonitoringPage from './pages/AdminMonitoringPage';
 import EmailInboxPage from './pages/EmailInboxPage';
 import TimesheetPage from './pages/TimesheetPage';
 import HelpCenterPage from './pages/HelpCenterPage';
+import { AboutPage, PrivacyPolicyPage, TermsOfServicePage } from './pages/LegalPage';
 
 function AccessDeniedView({ screenKey }) {
   return (
@@ -135,6 +136,9 @@ export default function App() {
               {isServerOutage && <ServerOutageOverlay />}
               <GmailOAuthHandler />
               <Routes>
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                <Route path="/terms" element={<TermsOfServicePage />} />
                 <Route
                   path="/login"
                   element={

@@ -339,6 +339,13 @@ export default function LoginPage() {
           </form>
           )}
         </div>
+        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+          <Link to="/about" className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">About</Link>
+          <span className="px-2" aria-hidden="true">·</span>
+          <Link to="/privacy" className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">Privacy Policy</Link>
+          <span className="px-2" aria-hidden="true">·</span>
+          <Link to="/terms" className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">Terms of Service</Link>
+        </p>
       </div>
     </div>
   );
