@@ -209,13 +209,21 @@ export default function DeploymentsPage() {
 
       {/* Create Deployment Modal */}
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Log Sage X3 Deployment">
-        <form onSubmit={createForm.handleSubmit(onCreate)} className="space-y-3 text-xs">
+        <form
+          onSubmit={createForm.handleSubmit(onCreate, (errs) => {
+            const first = Object.values(errs)[0];
+            addToast(first?.message || 'Please fill in all required deployment fields', 'error');
+          })}
+          className="space-y-3 text-xs"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-medium mb-1">Client *</label>
               <select
-                {...createForm.register('client', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...createForm.register('client', { required: 'Please select a client' })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  createForm.formState.errors.client ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               >
                 <option value="">Select client...</option>
                 {clients.map((c) => (
@@ -242,17 +250,21 @@ export default function DeploymentsPage() {
             <div>
               <label className="block font-medium mb-1">Sage X3 Folder *</label>
               <input
-                {...createForm.register('sageX3Folder', { required: true })}
+                {...createForm.register('sageX3Folder', { required: 'Sage X3 folder is required' })}
                 placeholder="HTPILOT"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm uppercase font-mono dark:border-slate-700 dark:bg-slate-800"
+                className={`w-full rounded-lg border px-3 py-2 text-sm uppercase font-mono dark:bg-slate-800 ${
+                  createForm.formState.errors.sageX3Folder ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
             </div>
             <div>
               <label className="block font-medium mb-1">Version / Release Reference *</label>
               <input
-                {...createForm.register('versionReference', { required: true })}
+                {...createForm.register('versionReference', { required: 'Version / Release reference is required' })}
                 placeholder="REL-2026.11.25-01"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800"
+                className={`w-full rounded-lg border px-3 py-2 text-sm font-mono dark:bg-slate-800 ${
+                  createForm.formState.errors.versionReference ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
             </div>
             <div>

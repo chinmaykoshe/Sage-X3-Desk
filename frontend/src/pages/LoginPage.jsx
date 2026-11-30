@@ -245,9 +245,16 @@ export default function LoginPage() {
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <input
-                      {...register('fullName', { required: mode === 'register' ? 'Full name is required' : false })}
+                      {...register('fullName', {
+                        required: mode === 'register' ? 'Full name is required' : false,
+                        minLength: mode === 'register' ? { value: 2, message: 'Name must be at least 2 characters' } : undefined,
+                        validate: (v) =>
+                          mode !== 'register' || String(v || '').trim().length >= 2 || 'Enter a valid full name',
+                      })}
                       placeholder="e.g. Rohan Kulkarni"
-                      className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+                      className={`w-full rounded-lg border bg-white py-2 pl-9 pr-3 text-sm dark:bg-slate-800 ${
+                        errors.fullName ? 'border-rose-500 focus:ring-rose-500' : 'border-slate-200 dark:border-slate-700'
+                      }`}
                     />
                   </div>
                   {errors.fullName && <p className="mt-1 text-xs text-rose-500">{errors.fullName.message}</p>}
@@ -257,10 +264,16 @@ export default function LoginPage() {
                     Designation
                   </label>
                   <input
-                    {...register('designation')}
+                    {...register('designation', {
+                      required: mode === 'register' ? 'Designation is required' : false,
+                      minLength: mode === 'register' ? { value: 2, message: 'Enter a valid designation' } : undefined,
+                    })}
                     placeholder="Sage X3 Developer"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                    className={`w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-800 ${
+                      errors.designation ? 'border-rose-500 focus:ring-rose-500' : 'border-slate-200 dark:border-slate-700'
+                    }`}
                   />
+                  {errors.designation && <p className="mt-1 text-xs text-rose-500">{errors.designation.message}</p>}
                 </div>
               </>
             )}
@@ -273,9 +286,17 @@ export default function LoginPage() {
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="email"
-                  {...register('email', { required: 'Email is required' })}
+                  {...register('email', {
+                    required: 'Email is required',
+                    pattern: {
+                      value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                      message: 'Enter a valid email address',
+                    },
+                  })}
                   placeholder="name@sagex3desk.com"
-                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className={`w-full rounded-lg border bg-white py-2 pl-9 pr-3 text-sm dark:bg-slate-800 ${
+                    errors.email ? 'border-rose-500 focus:ring-rose-500' : 'border-slate-200 dark:border-slate-700'
+                  }`}
                 />
               </div>
               {errors.email && <p className="mt-1 text-xs text-rose-500">{errors.email.message}</p>}

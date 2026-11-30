@@ -40,9 +40,14 @@ export default function TeamPage() {
     }
   };
 
-  const { register, handleSubmit, reset } = useForm({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({
     defaultValues: { role: 'developer', status: 'Active', department: 'Sage X3 Practice' },
   });
+
+  const onInvalid = (errs) => {
+    const first = Object.values(errs)[0];
+    addToast(first?.message || 'Please fill in all required fields correctly', 'error');
+  };
 
   const loadUsers = async () => {
     try {
@@ -179,30 +184,48 @@ export default function TeamPage() {
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Team Member" maxWidth="max-w-lg">
-        <form onSubmit={handleSubmit(onCreate)} className="space-y-3 text-xs">
+        <form onSubmit={handleSubmit(onCreate, onInvalid)} className="space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-medium mb-1">Full Name *</label>
               <input
-                {...register('fullName', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('fullName', {
+                  required: 'Full name is required',
+                  minLength: { value: 2, message: 'Name must be at least 2 characters' },
+                })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.fullName ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.fullName && <p className="text-rose-500 mt-1">{errors.fullName.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Work Email *</label>
               <input
                 type="email"
-                {...register('email', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('email', {
+                  required: 'Work email is required',
+                  pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' },
+                })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.email ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.email && <p className="text-rose-500 mt-1">{errors.email.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Initial Password *</label>
               <input
                 type="password"
-                {...register('password', { required: true, minLength: 6 })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('password', {
+                  required: 'Initial password is required',
+                  minLength: { value: 6, message: 'Password must be at least 6 characters' },
+                })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.password ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.password && <p className="text-rose-500 mt-1">{errors.password.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Role *</label>

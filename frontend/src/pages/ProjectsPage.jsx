@@ -25,7 +25,12 @@ export default function ProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const { register, handleSubmit, reset } = useForm({ defaultValues: { status: 'Active', progressPercentage: 0 } });
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({ defaultValues: { status: 'Active', progressPercentage: 0 } });
+
+  const onInvalid = (errs) => {
+    const first = Object.values(errs)[0];
+    addToast(first?.message || 'Please complete all required project fields', 'error');
+  };
 
   const loadAll = async () => {
     try {
@@ -134,21 +139,29 @@ export default function ProjectsPage() {
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Sage X3 Project" maxWidth="max-w-2xl">
-        <form onSubmit={handleSubmit(onCreate)} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit(onCreate, onInvalid)} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="block font-medium mb-1">Project Name *</label>
               <input
-                {...register('name', { required: true })}
+                {...register('name', {
+                  required: 'Project name is required',
+                  minLength: { value: 2, message: 'Project name must be at least 2 characters' },
+                })}
                 placeholder="e.g. Bank Statement Automation"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.name ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.name && <p className="text-rose-500 mt-1">{errors.name.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Client *</label>
               <select
-                {...register('client', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('client', { required: 'Please select a client' })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.client ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               >
                 <option value="">Select client...</option>
                 {clients.map((c) => (
@@ -157,12 +170,15 @@ export default function ProjectsPage() {
                   </option>
                 ))}
               </select>
+              {errors.client && <p className="text-rose-500 mt-1">{errors.client.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Project Manager *</label>
               <select
-                {...register('projectManager', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('projectManager', { required: 'Please select a project manager' })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.projectManager ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               >
                 <option value="">Select manager...</option>
                 {users.map((u) => (
@@ -171,6 +187,7 @@ export default function ProjectsPage() {
                   </option>
                 ))}
               </select>
+              {errors.projectManager && <p className="text-rose-500 mt-1">{errors.projectManager.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Start Date</label>

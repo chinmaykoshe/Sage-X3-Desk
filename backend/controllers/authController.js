@@ -157,7 +157,7 @@ export const login = asyncHandler(async (req, res) => {
       clientUrl,
     }),
     text: `New sign-in detected on your Sage X3 Desk account (${user.email}) at ${timestamp} from IP ${ipAddress}. If this wasn't you, reset your password immediately at ${clientUrl}/reset-password`,
-  }).catch(() => {});
+  }).catch(() => { });
 
   return sendSuccess(res, { token, user: safeUser }, 'Logged in successfully');
 });
@@ -207,7 +207,10 @@ export const register = asyncHandler(async (req, res) => {
     throw new AppError('An account with this email already exists.', 409);
   }
 
-  const employeeId = await getNextSequence('employee', 'EMP', 101);
+  let employeeId = await getNextSequence('employee', 'EMP', 101);
+  while (await User.exists({ employeeId })) {
+    employeeId = await getNextSequence('employee', 'EMP', 101);
+  }
 
   const user = await User.create({
     employeeId,
@@ -338,7 +341,7 @@ export const verifyEmail = asyncHandler(async (req, res) => {
       clientUrl,
     }),
     text: `Welcome to Sage X3 Desk, ${user.fullName}! Your account has been activated. Open workspace: ${clientUrl}`,
-  }).catch(() => {});
+  }).catch(() => { });
 
   const token = signToken(user._id);
   const safeUser = user.toJSON();

@@ -99,7 +99,8 @@ export async function applySyncSnapshot(serializedSnapshot = {}) {
       } else {
         const remoteTime = new Date(doc.updatedAt || doc.createdAt || 0).getTime();
         const localTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
-        if (remoteTime > localTime || (name === 'Settings' && !existing.mailerConfig?.enabled && doc.mailerConfig?.enabled)) {
+        const counterAdvanced = name === 'Counter' && Number(doc.seq || 0) > Number(existing.seq || 0);
+        if (counterAdvanced || remoteTime > localTime || (name === 'Settings' && !existing.mailerConfig?.enabled && doc.mailerConfig?.enabled)) {
           const { _id, ...withoutId } = doc;
           await Model.collection.updateOne({ _id: existing._id }, { $set: withoutId });
           mergedCount++;

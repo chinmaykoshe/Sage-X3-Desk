@@ -193,22 +193,38 @@ export default function QuickCreateModals() {
         subtitle="Create a Sage X3 support or development ticket without leaving your workspace"
         maxWidth="max-w-2xl"
       >
-        <form onSubmit={ticketForm.handleSubmit(onCreateTicket)} className="space-y-3.5 text-xs">
+        <form
+          onSubmit={ticketForm.handleSubmit(onCreateTicket, (errs) => {
+            const first = Object.values(errs)[0];
+            addToast(first?.message || 'Please complete all required ticket fields', 'error');
+          })}
+          className="space-y-3.5 text-xs"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="block font-medium mb-1">Ticket Title *</label>
               <input
-                {...ticketForm.register('title', { required: 'Title is required', minLength: 3 })}
+                {...ticketForm.register('title', {
+                  required: 'Ticket title is required',
+                  minLength: { value: 3, message: 'Ticket title must be at least 3 characters' },
+                })}
                 placeholder="e.g. Bank Statement Import Failure"
-                className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-[#1E2025] ${
+                  ticketForm.formState.errors.title ? 'border-rose-500' : 'border-[#E8E8E5] dark:border-[#2C2E33]'
+                }`}
               />
+              {ticketForm.formState.errors.title && (
+                <p className="text-rose-500 mt-1">{ticketForm.formState.errors.title.message}</p>
+              )}
             </div>
 
             <div>
               <label className="block font-medium mb-1">Client *</label>
               <select
-                {...ticketForm.register('client', { required: true })}
-                className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
+                {...ticketForm.register('client', { required: 'Please select a client' })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-[#1E2025] ${
+                  ticketForm.formState.errors.client ? 'border-rose-500' : 'border-[#E8E8E5] dark:border-[#2C2E33]'
+                }`}
               >
                 <option value="">Select client...</option>
                 {clients.map((c) => (
@@ -217,12 +233,15 @@ export default function QuickCreateModals() {
                   </option>
                 ))}
               </select>
+              {ticketForm.formState.errors.client && (
+                <p className="text-rose-500 mt-1">{ticketForm.formState.errors.client.message}</p>
+              )}
             </div>
 
             <div>
               <label className="block font-medium mb-1">Category *</label>
               <select
-                {...ticketForm.register('category', { required: true })}
+                {...ticketForm.register('category', { required: 'Category is required' })}
                 className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
               >
                 {TICKET_CATEGORIES.map((c) => (
@@ -389,7 +408,10 @@ export default function QuickCreateModals() {
               <label className="block font-medium mb-1">Description *</label>
               <textarea
                 rows={3}
-                {...ticketForm.register('description', { required: true, minLength: 5 })}
+                {...ticketForm.register('description', {
+                  required: 'Description is required',
+                  minLength: { value: 5, message: 'Description must be at least 5 characters' },
+                })}
                 onPaste={(e) => {
                   const items = Array.from(e.clipboardData?.items || []);
                   const pastedImages = items
@@ -401,8 +423,13 @@ export default function QuickCreateModals() {
                   }
                 }}
                 placeholder="Describe the Sage X3 error, 4GL script, or enhancement request... (paste screenshots here too)"
-                className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-[#1E2025] ${
+                  ticketForm.formState.errors.description ? 'border-rose-500' : 'border-[#E8E8E5] dark:border-[#2C2E33]'
+                }`}
               />
+              {ticketForm.formState.errors.description && (
+                <p className="text-rose-500 mt-1">{ticketForm.formState.errors.description.message}</p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
@@ -446,14 +473,28 @@ export default function QuickCreateModals() {
 
       {/* Quick Task Creation */}
       <Modal open={quickTaskModal.open} onClose={closeQuickTask} title="Quick Create Task">
-        <form onSubmit={taskForm.handleSubmit(onCreateTask)} className="space-y-3 text-xs">
+        <form
+          onSubmit={taskForm.handleSubmit(onCreateTask, (errs) => {
+            const first = Object.values(errs)[0];
+            addToast(first?.message || 'Please complete all required task fields', 'error');
+          })}
+          className="space-y-3 text-xs"
+        >
           <div>
             <label className="block font-medium mb-1">Task Title *</label>
             <input
-              {...taskForm.register('title', { required: true })}
+              {...taskForm.register('title', {
+                required: 'Task title is required',
+                minLength: { value: 2, message: 'Task title must be at least 2 characters' },
+              })}
               placeholder="e.g. Modify ZMT940IMP 4GL script"
-              className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
+              className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-[#1E2025] ${
+                taskForm.formState.errors.title ? 'border-rose-500' : 'border-[#E8E8E5] dark:border-[#2C2E33]'
+              }`}
             />
+            {taskForm.formState.errors.title && (
+              <p className="text-rose-500 mt-1">{taskForm.formState.errors.title.message}</p>
+            )}
           </div>
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" {...taskForm.register('isIndependentInternalTask')} />
@@ -463,8 +504,10 @@ export default function QuickCreateModals() {
             <div>
               <label className="block font-medium mb-1">Parent Ticket *</label>
               <select
-                {...taskForm.register('ticket', { required: !isIndependent })}
-                className="w-full rounded-lg border border-[#E8E8E5] px-3 py-2 text-sm dark:border-[#2C2E33] dark:bg-[#1E2025]"
+                {...taskForm.register('ticket', { required: !isIndependent ? 'Select a parent ticket' : false })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-[#1E2025] ${
+                  taskForm.formState.errors.ticket ? 'border-rose-500' : 'border-[#E8E8E5] dark:border-[#2C2E33]'
+                }`}
               >
                 <option value="">Select parent ticket...</option>
                 {tickets.map((t) => (

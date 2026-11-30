@@ -19,9 +19,14 @@ export default function KnowledgeBasePage() {
   const [category, setCategory] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
-  const { register, handleSubmit, reset } = useForm({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({
     defaultValues: { category: '4GL Scripting', sageX3Version: 'V12' },
   });
+
+  const onInvalid = (errs) => {
+    const first = Object.values(errs)[0];
+    addToast(first?.message || 'Please complete all required article fields', 'error');
+  };
 
   const loadArticles = async () => {
     try {
@@ -131,13 +136,19 @@ export default function KnowledgeBasePage() {
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Publish Knowledge Base Article">
-        <form onSubmit={handleSubmit(onCreate)} className="space-y-3 text-xs">
+        <form onSubmit={handleSubmit(onCreate, onInvalid)} className="space-y-3 text-xs">
           <div>
             <label className="block font-medium mb-1">Title *</label>
             <input
-              {...register('title', { required: true })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              {...register('title', {
+                required: 'Article title is required',
+                minLength: { value: 3, message: 'Title must be at least 3 characters' },
+              })}
+              className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                errors.title ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+              }`}
             />
+            {errors.title && <p className="text-rose-500 mt-1">{errors.title.message}</p>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -180,9 +191,15 @@ export default function KnowledgeBasePage() {
             <label className="block font-medium mb-1">Technical Guide Content *</label>
             <textarea
               rows={5}
-              {...register('content', { required: true, minLength: 10 })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              {...register('content', {
+                required: 'Guide content is required',
+                minLength: { value: 10, message: 'Content must be at least 10 characters' },
+              })}
+              className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                errors.content ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+              }`}
             />
+            {errors.content && <p className="text-rose-500 mt-1">{errors.content.message}</p>}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>

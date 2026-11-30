@@ -151,30 +151,47 @@ export default function ClientsPage() {
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Sage X3 Client" maxWidth="max-w-3xl">
-        <form onSubmit={handleSubmit(onCreate)} className="space-y-3.5 text-xs">
+        <form
+          onSubmit={handleSubmit(onCreate, (errs) => {
+            const first = Object.values(errs)[0];
+            addToast(first?.message || 'Please complete all required client fields', 'error');
+          })}
+          className="space-y-3.5 text-xs"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="block font-medium mb-1">Company Name *</label>
               <input
                 {...register('companyName', { required: 'Company name is required' })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.companyName ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
               {errors.companyName && <p className="text-rose-500 mt-1">{errors.companyName.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Primary Contact Person *</label>
               <input
-                {...register('primaryContactPerson', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('primaryContactPerson', { required: 'Primary contact person is required' })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.primaryContactPerson ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.primaryContactPerson && <p className="text-rose-500 mt-1">{errors.primaryContactPerson.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Contact Email *</label>
               <input
                 type="email"
-                {...register('contactEmail', { required: true })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                {...register('contactEmail', {
+                  required: 'Contact email is required',
+                  pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid contact email' },
+                })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800 ${
+                  errors.contactEmail ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+              {errors.contactEmail && <p className="text-rose-500 mt-1">{errors.contactEmail.message}</p>}
             </div>
             <div>
               <label className="block font-medium mb-1">Contact Number</label>

@@ -16,7 +16,20 @@ export const errorHandler = (err, req, res, next) => {
   } else if (err.code === 11000) {
     statusCode = 409;
     const fields = Object.keys(err.keyPattern || {});
-    message = `Duplicate value for ${fields.join(', ')}`;
+    const friendlyMap = {
+      email: 'An account with this email address already exists.',
+      employeeId: 'This Employee ID is already assigned.',
+      name: 'A record with this name already exists.',
+      clientId: 'Generated Client ID already exists. Please retry.',
+      projectId: 'Generated Project ID already exists. Please retry.',
+      ticketId: 'Generated Ticket ID already exists. Please retry.',
+      taskId: 'Generated Task ID already exists. Please retry.',
+      deploymentId: 'Generated Deployment ID already exists. Please retry.',
+      helpTicketId: 'Generated Help Ticket ID already exists. Please retry.',
+      articleId: 'Generated Article ID already exists. Please retry.',
+    };
+    const primary = fields[0];
+    message = friendlyMap[primary] || `Duplicate value for ${fields.join(', ')}`;
   } else if (err.name === 'ValidationError') {
     statusCode = 400;
     message = Object.values(err.errors)
